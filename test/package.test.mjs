@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join,resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { startFixture } from './fixtures/server.mjs';
+const exec=promisify(execFile);
+test('pack allowlist, offline install and installed compiled CLI capture', {timeout:120000}, async()=>{
+  const temp=await mkdtemp(join(tmpdir(),'diffscope-pack-'));
+  const fixture=await startFixture();
+  try {
+    const npm=process.env.npm_execpath;
+    assert(npm,'Run through npm run test:package');
+    const r=await exec(process.execPath,[npm,'pack','--json','--pack-destination',temp],{timeout:30000});
+    const [pack]=JSON.parse(r.stdout);
+    assert(pack.files.some(f=>f.path==='dist/cli.js')); assert(pack.files.some(f=>f.path==='dist/index.d.ts'));
+    for(const f of pack.files) assert(/^(dist\/[^/]+\.(js|d\.ts)|package\.json|README\.md|LICENSE)$/.test(f.path),f.path);
+    const app=join(temp,'consumer'); await mkdir(app); await writeFile(join(app,'package.json'),'{"private":true}');
+    await exec(process.execPath,[npm,'install','--offline','--ignore-scripts','--no-audit','--no-fund',join(temp,pack.filename)],{cwd:app,timeout:45000});
+    const installed=join(app,'node_modules','diffscope','dist','cli.js');
+    await access(join(app,'node_modules','.bin',process.platform==='win32'?'diffscope.cmd':'diffscope'));
+    const version=await exec(process.execPath,[installed,'--version'],{timeout:10000});
+    assert.equal(version.stdout.trim(),'0.1.0');
+    const out=join(temp,'capture');
+    await exec(process.execPath,[installed,'capture',fixture.origin,'--out',out,'--viewport','desktop'],{timeout:30000});
+    assert.equal(JSON.parse(await readFile(join(out,'manifest.json'),'utf8')).status,'complete');
+    await mkdir(resolve('artifacts'),{recursive:true});
+    await writeFile(resolve('artifacts','package-files.json'),JSON.stringify(pack,null,2));
+  } finally { await fixture.close(); await rm(temp,{recursive:true,force:true}); }
+});
