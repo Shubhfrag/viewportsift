@@ -1,5 +1,20 @@
 # DiffScope state
 
+Phase 3 engineering review · private branch feature/phase-3-review-interface. No merge, launch or publication. Phase 2 parent 3ac5d0212f3fd0ec4ff59ac1ed39625d8fa32e0e. Implementation 4db756fbad1d57a4c00af69a709853803103b17d. Main and all prior branch tips verified unchanged.
+
+## Evidence
+
+- Unchanged Phase 2 code [baseline](https://github.com/Shubhfrag/diffscope/actions/runs/52382132088) passed 33/33 each on hosted Ubuntu and Windows. Local Windows Node 26.15.1 / npm 11.21.3 outside supported range. Direct Git and registry access denied, npm ci EACCES, no tsc or complete local suite. Branch maintained through GitHub. No lockfile or dependency changes.
+- [Initial integrated run](https://github.com/Shubhfrag/diffscope/actions/runs/52383389159) passed 36/36 each. [Additional truthfulness test](https://github.com/Shubhfrag/diffscope/actions/runs/52384015629) exposed identical duplicate inventories counted as changes on both OSes. Corrected in 4db756f. In that run the Ubuntu job also verified the original Phase 1 artifact 18084220223 by SHA-256 and successfully compared its static capture with itself on both profiles, zero exact cross changes.
+- [Final CI](https://github.com/Shubhfrag/diffscope/actions/runs/52384436535) passed on Ubuntu 24.04 and Windows Server 2022, 37/37 each (17 unit, 10 capture, 9 comparison and report, 1 package). npm ci, typecheck, build, Chromium, benchmark, package consumer and file-only browser review passed. 29 files, 40,664 / 40,688 packed bytes respectively. Synthetic artifacts 18085419660 and 18085639902 retained 14 days. PROJECT_STATE-only updates excluded from CI.
+- Real synthetic report opened over file:// on local Windows Edge 159 with a separate cached Playwright Core 1.62 harness. Screens inspected at 1920×1080, 1280×720 and 390×844. Observed button width 144 → 194 CSS px. Desktop exact 9,060, thresholded 8,598, overlap 71, consistent outside variation 8,527. Local timeout probe with routed stalled request and adapted TS harness returned zero contexts, then a successful sample and browser disconnect. No OS process census.
+
+## Scope and caveats
+
+High impact fixes cover duplicate secondary identifiers and spurious differences from identical unmatched observations. The PNG reader checks critical ordering, contiguous IDAT and CRC before decoding. No exploit demonstrated. Conservative geometry and exact vs thresholded semantics retained. Report regeneration replays analysis and can refuse older inconsistent results. Regenerate via compare-captures in a new folder. See README for CLI, privacy, CSP, resource limits and portable notes. Do not mutate evidence during reads. Two samples cannot prove long-term stability. Browser checks cover synthetic fixtures only. No macOS verification. Engineering lead review and further local reliability testing pending.
+
+## Historical Phase 2 record
+
 Phase 2 comparison engine implemented; final Ubuntu/Windows CI passed and representative artifacts independently verified. Engineering lead review required before Phase 3. No publishing, public release or merge to main authorized.
 Private repository Shubhfrag/diffscope, branch feature/phase-2-comparison-engine. Main preserved at f0e86ce60ff74f051953059814bb582cdfbcc806; qualification/phase-0b at 594211b329001c7f2101d4c1786a7df288652a93; feature/phase-1-capture-engine at 398363d6de22cf2190802ef3b10f5bb0d3fabea5. Phase 1 run 52374785343 passed 34/34.
 Latest tested commit: aaadbb532d999bda3b8c155a6e48bc7cdd34e6bf. PROJECT_STATE-only pushes do not trigger CI.
