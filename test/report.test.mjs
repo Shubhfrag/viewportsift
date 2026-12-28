@@ -112,6 +112,8 @@ test('standalone real comparison, interaction, feedback and offline isolation',{
   const json=join(out,'review.json'),doc=JSON.parse(await readFile(json,'utf8'));
   assert.deepEqual(doc.notes[0].rect,{x:100,y:100,width:200,height:60});
   assert.match(await readFile(join(out,'review.md'),'utf8'),/Reviewer request/);
+  assert.match(await page.locator('aside').innerText(),/unsaved/);
+  await click('I saved this JSON');
   await click('Delete');await page.locator('input[type=file]').setInputFiles(json);
   await page.locator('.note').waitFor();assert.equal(await page.locator('.note pre').textContent(),attack);
   doc.notes[0].rect.x=-1;
@@ -122,7 +124,7 @@ test('standalone real comparison, interaction, feedback and offline isolation',{
   await rename(join(dir,'hidden'),bundle);
   await assert.rejects(report(bundle),/EEXIST/);
   const path=join(bundle,'comparison.json'),original=JSON.parse(await readFile(path,'utf8'));
-  for(const mutate of [c=>c.schemaVersion=9,c=>c.viewports[0].evidence.diff='../secret.png',c=>c.viewports[0].pixels.first.exactChangedPixels=-1]){
+  for(const mutate of [c=>c.extra=attack,c=>c.schemaVersion=9,c=>c.viewports[0].evidence.diff='../secret.png',c=>c.viewports[0].pixels.first.exactChangedPixels=-1]){
     const c=structuredClone(original);mutate(c);await writeFile(path,JSON.stringify(c));await assert.rejects(report(bundle,'invalid.html'));
   }
   await assert.rejects(report(bundle,'../elsewhere.html'));

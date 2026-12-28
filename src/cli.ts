@@ -4,14 +4,14 @@ import { capture, version } from './capture.js';
 import { compare, compareCaptures, type CompareOptions } from './compare.js';
 import { InputError, validateOptions, type CaptureOptions, type ViewportSelection } from './config.js';
 
-const help = `Usage: diffscope capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>]
+const help = `Usage: diffscope capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>] [--wait <ms>]
        diffscope compare <baseline-url> <candidate-url> --out <directory> [options]
        diffscope compare-captures <baseline-dir> <candidate-dir> --out <directory> [options]
        diffscope report <comparison-dir> [--name review.html]\n       diffscope --help
        diffscope --version
 
 Comparison options: --viewport desktop|mobile|both, --threshold 0..1 (default 0.1),
---include-aa, --allow-environment-mismatch. URL comparisons also accept --timeout <ms>.
+--include-aa, --allow-environment-mismatch. URL comparisons also accept --timeout <ms> and --wait <ms> (0–10000).
 Defaults: both viewports, 30000 ms per capture sample. Output must be empty or absent.
 Comparison exit 0 means completed analysis, with or without observed differences.`;
 
@@ -37,7 +37,10 @@ export function parseArgs(args: string[]): Parsed {
     if(!value||value.startsWith('--'))throw new InputError('Invalid or missing option value.');
     if(key==='--out')options.out=value;
     else if(key==='--viewport')options.viewport=value as ViewportSelection;
-    else if(key==='--timeout'&&command!=='compare-captures'){
+    else if(key==='--wait'&&command!=='compare-captures'){
+      if(!/^\d+$/.test(value))throw new InputError('Wait must be an integer in milliseconds.');
+      options.waitMs=Number(value);
+    }else if(key==='--timeout'&&command!=='compare-captures'){
       if(!/^\d+$/.test(value))throw new InputError('Timeout must be an integer in milliseconds.');
       options.timeoutMs=Number(value);
     }else if(key==='--threshold'&&!isCapture){
@@ -45,7 +48,7 @@ export function parseArgs(args: string[]): Parsed {
       options.threshold=Number(value);
     }else throw new InputError('Unsupported option. Use --help.');
   }
-  const captureOptions={url:options.baseline,out:options.out,viewport:options.viewport,timeoutMs:options.timeoutMs};
+  const captureOptions={url:options.baseline,out:options.out,viewport:options.viewport,timeoutMs:options.timeoutMs,waitMs:options.waitMs};
   validateOptions(command==='compare-captures'?{...captureOptions,url:'http://localhost'}:captureOptions);
   if(isCapture)return {command,options:captureOptions};
   if(command==='compare')validateOptions({...captureOptions,url:options.candidate});
@@ -91,6 +94,6 @@ async function main(args:string[]){
 }
 async function generate(root:string,name?:string){
   try{console.log('Report: '+await report(root,name));return 0;}
-  catch{console.error('Report not written. Check evidence, size limits and permissions. Use --name with a new simple .html filename.');return 1;}
+  catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST'){console.error('Report exists. Choose a fresh --name filename.html.');return 1;}console.error('Report not written. Check evidence, size limits and permissions. Use --name with a new simple .html filename.');return 1;}
 }
 process.exitCode=await main(process.argv.slice(2));

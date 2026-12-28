@@ -13,7 +13,7 @@ export interface CompareCapturesOptions {
   baseline:string; candidate:string; out:string;
   viewport?:ViewportSelection; threshold?:number; includeAA?:boolean; allowEnvironmentMismatch?:boolean;
 }
-export interface CompareOptions extends CompareCapturesOptions { timeoutMs?:number }
+export interface CompareOptions extends CompareCapturesOptions { timeoutMs?:number; waitMs?:number }
 type Compatibility={status:'compatible'|'environment-mismatch'|'incompatible';differences:Array<{field:string;baseline:unknown;candidate:unknown}>;acknowledged:boolean};
 type Status='complete'|'partial'|'failed';
 export interface ViewComparison {
@@ -48,7 +48,7 @@ function environment(a:CaptureManifest,b:CaptureManifest,profile:Viewport,acknow
   const fields:Array<[string,unknown,unknown]>=[
     ['schemaVersion',a.schemaVersion,b.schemaVersion],['browser',a.browser,b.browser],['playwrightVersion',a.playwrightVersion,b.playwrightVersion],
     ['platform',a.platform,b.platform],['arch',a.arch,b.arch],['deviceScaleFactor',a.settings.deviceScaleFactor,b.settings.deviceScaleFactor],
-    ['locale',a.settings.locale,b.settings.locale],['timezoneId',a.settings.timezoneId,b.settings.timezoneId],
+    ['waitMs',a.settings.waitMs??0,b.settings.waitMs??0],['locale',a.settings.locale,b.settings.locale],['timezoneId',a.settings.timezoneId,b.settings.timezoneId],
     ['colorScheme',a.settings.colorScheme,b.settings.colorScheme],['reducedMotion',a.settings.reducedMotion,b.settings.reducedMotion],
     ['screenshot',a.settings.screenshot,b.settings.screenshot],['geometryLimits',a.settings.geometryLimits,b.settings.geometryLimits],
     ['viewport',x?.viewport??null,y?.viewport??null]
@@ -107,15 +107,15 @@ export async function analyzeView(directory:Pick<ArtifactDirectory,'directory'|'
   result.status=incomplete?'partial':'complete';
   result.outcome=incomplete?'unknown':different?'differences-observed':'no-differences-observed';
 }
-async function execute(options:CompareCapturesOptions,source:'captures'|'urls',timeoutMs?:number):Promise<ComparisonResult>{
+async function execute(options:CompareCapturesOptions,source:'captures'|'urls',timeoutMs?:number,waitMs?:number):Promise<ComparisonResult>{
   const config=validate(options);
   let roots:string[]=[];
   if(source==='captures'){
     roots=await Promise.all([captureRoot(options.baseline),captureRoot(options.candidate)]);
     await ensureSeparateOutput(options.out,roots);
   }else{
-    validateOptions({url:options.baseline,out:options.out,viewport:options.viewport,timeoutMs});
-    validateOptions({url:options.candidate,out:options.out,viewport:options.viewport,timeoutMs});
+    validateOptions({url:options.baseline,out:options.out,viewport:options.viewport,timeoutMs,waitMs});
+    validateOptions({url:options.candidate,out:options.out,viewport:options.viewport,timeoutMs,waitMs});
   }
   const started=performance.now(),directory=await ArtifactDirectory.open(options.out);
   const result:ComparisonResult={schemaVersion:1,diffscopeVersion:version,status:'incomplete',outcome:'unknown',baseline:null,candidate:null,
@@ -127,9 +127,9 @@ async function execute(options:CompareCapturesOptions,source:'captures'|'urls',t
   try{
     let baseline:LoadedCapture,candidate:LoadedCapture;
     if(source==='urls'){
-      const a=await capture({url:options.baseline,out:join(options.out,'baseline'),viewport:options.viewport,timeoutMs});
+      const a=await capture({url:options.baseline,out:join(options.out,'baseline'),viewport:options.viewport,timeoutMs,waitMs});
       result.baseline='baseline/manifest.json';
-      const b=await capture({url:options.candidate,out:join(options.out,'candidate'),viewport:options.viewport,timeoutMs});
+      const b=await capture({url:options.candidate,out:join(options.out,'candidate'),viewport:options.viewport,timeoutMs,waitMs});
       result.candidate='candidate/manifest.json';
       if(a.status!=='complete'||b.status!=='complete')throw new Error('URL capture incomplete; inspect baseline and candidate manifests.');
       baseline=await loadCapture(join(options.out,'baseline'));candidate=await loadCapture(join(options.out,'candidate'));
@@ -157,4 +157,4 @@ function safeError(error:unknown):string{
   return 'Could not read, validate or write comparison evidence. Check capture files and output directory.';
 }
 export function compareCaptures(options:CompareCapturesOptions){return execute(options,'captures');}
-export function compare(options:CompareOptions){return execute(options,'urls',options.timeoutMs);}
+export function compare(options:CompareOptions){return execute(options,'urls',options.timeoutMs,options.waitMs);}

@@ -1,0 +1,63 @@
+name: Release validation
+on:
+  push:
+    branches: [release/v0.1.0-rc]
+    paths-ignore: [PROJECT_STATE.md]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+      - name: Install dependencies
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          npm ci --no-audit --no-fund
+          npm ls --depth=0
+      - name: Registry and dependency review
+        shell: bash
+        run: |
+          npm audit --json > artifacts-audit.json || true
+          node -e "const a=require('./artifacts-audit.json');console.log('ADVISORIES', JSON.stringify(a.vulnerabilities))"
+          for name in diffscope @shubhfrag/diffscope; do npm view "$name" name version description || true; done
+          npm search diffscope --parseable | head -10 || true
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:unit
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: npx playwright install chromium
+      - run: node test/release.mjs
+      - name: Private synthetic review transfer
+        if: always()
+        run: |
+          for f in review/report.html terminal.txt hero.png; do gzip -c artifacts/demo/$f | base64 -w 3000 | sed "s|^|DEMO-$f:|"; done
+      - run: npm run test:integration
+      - run: npm run test:comparison
+      - run: npm run benchmark
+      - run: npm run test:package
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: comparison-${{ matrix.os }}
+          path: |
+            artifacts/
+            package-lock.json
+          retention-days: 14
+          if-no-files-found: warn

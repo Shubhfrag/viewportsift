@@ -40,6 +40,7 @@ export function review(){
   }
   function reset(){selected=-1;mark=false;draft=undefined;editing=-1}
   function change(fn:()=>void){
+    canvas.scrollTo(0,0);
     if(draft?.text&& !confirm('Discard the unsaved draft?')){render();return}
     reset();fn();render();
   }
@@ -151,9 +152,9 @@ export function review(){
       row('Thresholded',m.thresholdedChangedPixels);
       el(panel,'p',m.changedPercent.toFixed(4)+'% of '+num(m.totalPixels)+' pixels · Threshold '+data.threshold+' · AA '+(data.aa?'included':'filtered'));
       if(m.exactChangedPixels&&!m.thresholdedChangedPixels)el(panel,'p','Exact changes count toward the outcome even when none pass the threshold.','warn');
-      el(panel,'h3','Across samples');
+      el(panel,'h3','Across samples · pixels');
       const table=el(panel,'table');
-      for(const [label,metric] of Object.entries({Pair:null,First:p.first,Repeat:p.repeat,Baseline:p.baselineVariation,Candidate:p.candidateVariation}) as [string,any][]){
+      for(const [label,metric] of Object.entries({Pair:null,First:p.first,Repeat:p.repeat,'Within A':p.baselineVariation,'Within B':p.candidateVariation}) as [string,any][]){
         const r=el(table,'tr');for(const x of [label,metric?num(metric.exactChangedPixels):'Exact',metric?num(metric.thresholdedChangedPixels):'Thresholded'])el(r,metric?'td':'th',x);
       }
       el(panel,'h3','Stability · thresholded pixels');
@@ -236,7 +237,7 @@ export function review(){
     });
   }
   function feedback(){
-    el(panel,'h2','Review notes');
+    el(panel,'h2',dirty?'Review notes · unsaved':'Review notes');
     el(panel,'p','Stored in this tab only. Export JSON before closing. Notes and page evidence may be private.');
     if(draft){
       el(panel,'p',context(draft),'mono');
@@ -297,7 +298,12 @@ export function review(){
     const a=el(document.body,'a');a.download='review.'+(json?'json':'md');
     a.href=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}));a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-    if(json)dirty=false;
+    if(json){
+      const notice=box(panel,'warn');
+      el(notice,'p','Download requested. Check your downloads before closing.');
+      button(notice,'I saved this JSON',()=>{dirty=false;inspect()});
+      panel.prepend(notice);panel.scrollTop=0;
+    }
   }
   window.onbeforeunload=e=>{if(dirty||draft?.text){e.preventDefault();e.returnValue=true}};
   render();
