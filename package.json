@@ -2,7 +2,7 @@
   "name": "diffscope",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-first website capture utility",
+  "description": "Local-first website capture and comparison utility",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -23,16 +23,21 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "npm run test:unit && npm run test:integration",
-    "test:unit": "node --test test/unit.test.mjs",
+    "test": "npm run test:unit && npm run test:integration && npm run test:comparison",
+    "test:unit": "node --test test/unit.test.mjs test/comparison-unit.test.mjs",
     "test:integration": "node --test test/integration.test.mjs",
-    "test:package": "node --test test/package.test.mjs"
+    "test:package": "node --test test/package.test.mjs",
+    "test:comparison": "node --test test/comparison-integration.test.mjs",
+    "benchmark": "node test/benchmark.mjs"
   },
   "dependencies": {
-    "playwright": "1.57.0"
+    "playwright": "1.57.0",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0"
   },
   "devDependencies": {
     "@types/node": "22.15.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@types/pngjs": "6.0.5"
   }
 }
