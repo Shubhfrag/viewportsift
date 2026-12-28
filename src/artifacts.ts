@@ -30,9 +30,9 @@ export class ArtifactDirectory {
   async json(path: string, value: unknown) {
     return this.write(path, JSON.stringify(value, null, 2) + '\n');
   }
-  async finish(manifest: unknown) {
+  async finish(manifest: unknown, name: 'manifest.json' | 'comparison.json' = 'manifest.json') {
     // The initial manifest is reserved with wx. If interrupted, it remains incomplete.
     await this.json('.manifest.tmp', manifest);
-    await rename(join(this.root, '.manifest.tmp'), join(this.root, 'manifest.json'));
+    await rename(join(this.root, '.manifest.tmp'), join(this.root, name));
   }
 }
