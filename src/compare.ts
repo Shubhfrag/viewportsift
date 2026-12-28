@@ -56,7 +56,7 @@ function environment(a:CaptureManifest,b:CaptureManifest,profile:Viewport,acknow
   const differences=fields.filter(([,a,b])=>!isDeepStrictEqual(a,b)).map(([field,baseline,candidate])=>({field,baseline,candidate}));
   return {status:!x||!y||differences.some(d=>d.field==='viewport'||d.field==='schemaVersion')?'incompatible':differences.length?'environment-mismatch':'compatible',differences,acknowledged};
 }
-async function analyzeView(directory:ArtifactDirectory,result:ViewComparison,a:LoadedCapture,b:LoadedCapture,pixel:PixelOptions,allow:boolean){
+export async function analyzeView(directory:Pick<ArtifactDirectory,'directory'|'write'|'json'>,result:ViewComparison,a:LoadedCapture,b:LoadedCapture,pixel:PixelOptions,allow:boolean){
   const p=result.profile;
   result.compatibility=environment(a.manifest,b.manifest,p,allow);
   if(result.compatibility.status==='incompatible')throw new Error('Missing viewport or incompatible dimensions.');

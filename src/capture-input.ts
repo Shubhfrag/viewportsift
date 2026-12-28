@@ -63,7 +63,7 @@ export async function ensureSeparateOutput(out:string,roots:string[]){
   }
 }
 
-class Reader {
+export class Reader {
   private total=0;
   constructor(private readonly root:string){}
   async read(path:string,limit:number):Promise<Buffer>{

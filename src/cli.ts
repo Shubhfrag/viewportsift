@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { report } from './report.js';
 import { capture, version } from './capture.js';
 import { compare, compareCaptures, type CompareOptions } from './compare.js';
 import { InputError, validateOptions, type CaptureOptions, type ViewportSelection } from './config.js';
@@ -6,7 +7,7 @@ import { InputError, validateOptions, type CaptureOptions, type ViewportSelectio
 const help = `Usage: diffscope capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>]
        diffscope compare <baseline-url> <candidate-url> --out <directory> [options]
        diffscope compare-captures <baseline-dir> <candidate-dir> --out <directory> [options]
-       diffscope --help
+       diffscope report <comparison-dir> [--name review.html]\n       diffscope --help
        diffscope --version
 
 Comparison options: --viewport desktop|mobile|both, --threshold 0..1 (default 0.1),
@@ -53,6 +54,11 @@ export function parseArgs(args: string[]): Parsed {
 
 async function main(args:string[]){
   try{
+    if(args[0]==='report'){
+      if(!(args.length===2||args.length===4&&args[2]==='--name')||!args[1]||args[1].startsWith('-'))
+        throw new InputError('Usage: diffscope report <comparison-dir> [--name review.html]');
+      return generate(args[1],args[3]);
+    }
     const parsed=parseArgs(args);
     if(parsed==='help'){console.log(help);return 0;}
     if(parsed==='version'){console.log(version);return 0;}
@@ -66,6 +72,7 @@ async function main(args:string[]){
     const result=await (parsed.command==='compare'?compare(parsed.options):compareCaptures(parsed.options));
     for(const v of result.viewports){
       console.log(v.profile+': '+v.status);
+      if(v.pixels)console.log('  Exact RGBA pixels (first / repeat): '+v.pixels.first.exactChangedPixels+' / '+v.pixels.repeat.exactChangedPixels+'. Exact changes count toward outcome even below threshold.');
       if(v.pixels&&v.stability)console.log('  Thresholded pixels: '+v.pixels.first.thresholdedChangedPixels+'/'+v.pixels.first.totalPixels+' ('+v.pixels.first.changedPercent.toFixed(3)+'%) in first pair; '+v.stability.variationPixels+' observed variation pixels');
       if(v.geometry)console.log('  Layout observations: '+v.geometry.firstChanges+' changed matches; '+v.geometry.unmatchedBaseline+'/'+v.geometry.unmatchedCandidate+' unmatched');
       if(v.aria)console.log('  ARIA lines: +'+v.aria.firstAdded+' -'+v.aria.firstRemoved);
@@ -73,12 +80,17 @@ async function main(args:string[]){
       for(const w of v.warnings)console.error('Warning: '+w);
     }
     for(const e of result.errors)console.error(e);
-    console.log('Comparison '+result.status+'. Evidence: comparison.json');
+    console.log('Comparison '+result.status+' ('+result.outcome+'). Evidence: comparison.json');
+    if(result.status!=='failed'&&await generate(parsed.options.out))return 1;
     return result.status==='complete'?0:1;
   }catch(error){
     if(error instanceof InputError){console.error(error.message);return 2;}
     console.error('Could not initialize or finalize evidence. Check input directories and use a separate writable, empty output directory.');
     return 1;
   }
+}
+async function generate(root:string,name?:string){
+  try{console.log('Report: '+await report(root,name));return 0;}
+  catch{console.error('Report not written. Check evidence, size limits and permissions. Use --name with a new simple .html filename.');return 1;}
 }
 process.exitCode=await main(process.argv.slice(2));
