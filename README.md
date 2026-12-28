@@ -17,7 +17,7 @@ npx playwright install chromium
 npx diffscope compare http://localhost:3000 http://localhost:3001 --out review
 ```
 
-Start both development servers first. Linux hosts may need `npx playwright install --with-deps chromium`. Open **review/report.html** directly in your browser. Copy that file alone to review offline. No account, server or AI service is needed for viewing.
+Start both development servers first. Use the supported Node 22 or 24 runtime for browser installation. On Windows, the pinned Playwright installer stalled under Node 26.15.1. Linux hosts may need `npx playwright install --with-deps chromium`. Open **review/report.html** directly in your browser. Copy that file alone to review offline. No account, server or AI service is needed for viewing.
 
 ## Review a change
 
