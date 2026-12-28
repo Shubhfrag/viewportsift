@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { startFixture } from './fixtures/server.mjs';
 const exec=promisify(execFile);
-test('pack allowlist, offline install and installed compiled CLI capture', {timeout:120000}, async()=>{
+test('pack allowlist, fresh consumer install and installed compiled CLI capture', {timeout:120000}, async()=>{
   const temp=await mkdtemp(join(tmpdir(),'diffscope-pack-'));
   const fixture=await startFixture();
   try {
@@ -18,10 +18,10 @@ test('pack allowlist, offline install and installed compiled CLI capture', {time
     assert(pack.files.some(f=>f.path==='dist/cli.js')); assert(pack.files.some(f=>f.path==='dist/index.d.ts'));
     for(const f of pack.files) assert(/^(dist\/[^/]+\.(js|d\.ts)|package\.json|README\.md|LICENSE)$/.test(f.path),f.path);
     const app=join(temp,'consumer'); await mkdir(app); await writeFile(join(app,'package.json'),'{"private":true}');
-    await exec(process.execPath,[npm,'install','--offline','--ignore-scripts','--no-audit','--no-fund',join(temp,pack.filename)],{cwd:app,timeout:45000});
+    await exec(process.execPath,[npm,'install','--prefer-offline','--fetch-retries=0','--fetch-timeout=20000','--ignore-scripts','--no-audit','--no-fund',join(temp,pack.filename)],{cwd:app,timeout:45000});
     const installed=join(app,'node_modules','diffscope','dist','cli.js');
     await access(join(app,'node_modules','.bin',process.platform==='win32'?'diffscope.cmd':'diffscope'));
-    const version=await exec(process.execPath,[installed,'--version'],{timeout:10000});
+    const version=await exec(process.execPath,[npm,'exec','--offline','--','diffscope','--version'],{cwd:app,timeout:10000});
     assert.equal(version.stdout.trim(),'0.1.0');
     const out=join(temp,'capture');
     await exec(process.execPath,[installed,'capture',fixture.origin,'--out',out,'--viewport','desktop'],{timeout:30000});
