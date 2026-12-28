@@ -37,6 +37,12 @@ jobs:
         run: npx playwright install chromium
       - run: npm run test:integration
       - run: npm run test:comparison
+      - name: Inspect synthetic review
+        if: always() && runner.os == 'Linux'
+        run: |
+          if test -f artifacts/review/report.html; then
+            gzip -c artifacts/review/report.html | base64 -w 3000 | sed 's/^/PREVIEW:/'
+          fi
       - run: npm run benchmark
       - run: npm run test:package
       - name: Upload synthetic evidence

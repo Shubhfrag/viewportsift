@@ -29,6 +29,10 @@ test('pack allowlist, fresh consumer install and installed compiled CLI capture'
     const comparison=join(temp,'comparison');
     await exec(process.execPath,[installed,'compare-captures',out,out,'--out',comparison,'--viewport','desktop'],{timeout:30000,env:{...process.env,PLAYWRIGHT_BROWSERS_PATH:join(temp,'missing-browser')}});
     assert.equal(JSON.parse(await readFile(join(comparison,'comparison.json'),'utf8')).status,'complete');
+    await access(join(comparison,'report.html'));
+    await exec(process.execPath,[installed,'report',comparison,'--name','second.html'],{cwd:app,env:{...process.env,PLAYWRIGHT_BROWSERS_PATH:join(temp,'missing-browser')}});
+    assert.deepEqual(await readFile(join(comparison,'report.html')),await readFile(join(comparison,'second.html')));
+    console.log('Pack bytes',pack.size,'files',pack.files.length);
     await mkdir(resolve('artifacts'),{recursive:true});
     await writeFile(resolve('artifacts','package-files.json'),JSON.stringify(pack,null,2));
   } finally { await fixture.close(); await rm(temp,{recursive:true,force:true}); }

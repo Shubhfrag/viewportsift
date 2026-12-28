@@ -27,7 +27,7 @@
     "test:unit": "node --test test/unit.test.mjs test/comparison-unit.test.mjs",
     "test:integration": "node --test test/integration.test.mjs",
     "test:package": "node --test test/package.test.mjs",
-    "test:comparison": "node --test test/comparison-integration.test.mjs",
+    "test:comparison": "node --test test/comparison-integration.test.mjs test/report.test.mjs",
     "benchmark": "node test/benchmark.mjs"
   },
   "dependencies": {
