@@ -139,6 +139,11 @@ test('standalone real comparison, interaction, feedback and offline isolation',{
   assert.equal(await page.locator('img').count(),0);
   assert.equal(await page.evaluate(()=>window.pwned),undefined);
   await writeFile(path,JSON.stringify(original));
+  const derived=join(bundle,'desktop','geometry-diff.json');
+  const backup=await readFile(derived);
+  await truncate(derived,24*1024*1024+1);
+  await assert.rejects(report(bundle,'oversized.html'),/bounded regular/);
+  await writeFile(derived,backup);
   const png=join(bundle,'desktop','diff.png');await writeFile(png,'not png');await assert.rejects(report(bundle,'bad.html'));
   await rm(png);await assert.rejects(report(bundle,'missing.html'));
   await truncate(path,1048577);await assert.rejects(report(bundle,'large.html'));
@@ -186,4 +191,21 @@ test('observed outcomes, incomplete inventory and unavailable profiles stay dist
   await page.getByRole('button',{name:'Layout',exact:true}).click();
   const text=await page.locator('aside').innerText();
   assert.match(text,/truncated/);assert.match(text,/environments differ/);assert.match(text,/· low/);
+});
+
+test('test-owned browser exits after context shutdown',{timeout:30000},async()=>{
+  const server=await chromium.launchServer();
+  const proc=server.process();
+  try{
+    const client=await chromium.connect(server.wsEndpoint());
+    const context=await client.newContext();
+    const page=await context.newPage();
+    await page.route('**/*',()=>{});
+    await assert.rejects(page.goto('http://127.0.0.1:31234/stall',{timeout:300}),/Timeout/);
+    await context.close();assert.equal(client.contexts().length,0);
+    const next=await client.newPage();await next.setContent('<button>Recovered</button>');
+    assert.equal(await next.innerText('button'),'Recovered');
+    await client.close();
+  }finally{await server.close()}
+  assert(proc.exitCode!==null||proc.signalCode!==null);
 });

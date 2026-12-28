@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { startFixture } from './fixtures/server.mjs';
 const exec=promisify(execFile);
-test('pack allowlist, fresh consumer install and installed compiled CLI capture', {timeout:120000}, async()=>{
+test('pack allowlist, fresh consumer install and installed compiled CLI capture', {timeout:180000}, async()=>{
   const temp=await mkdtemp(join(tmpdir(),'diffscope-pack-'));
   const fixture=await startFixture();
   try {
@@ -23,6 +23,18 @@ test('pack allowlist, fresh consumer install and installed compiled CLI capture'
     await access(join(app,'node_modules','.bin',process.platform==='win32'?'diffscope.cmd':'diffscope'));
     const version=await exec(process.execPath,[npm,'exec','--offline','--','diffscope','--version'],{cwd:app,timeout:10000});
     assert.equal(version.stdout.trim(),'0.1.0');
+    const help=await exec(process.execPath,[installed,'--help'],{cwd:app});
+    assert.match(help.stdout,/diffscope report/);
+    const demo=join(temp,'url-comparison');
+    await exec(process.execPath,[installed,'compare',fixture.origin,fixture.origin,'--out',demo,'--viewport','desktop'],{cwd:app,timeout:60000});
+    const {chromium}=await import('playwright');
+    const {pathToFileURL}=await import('node:url');
+    const browser=await chromium.launch();
+    try{
+      const page=await browser.newPage();
+      await page.goto(pathToFileURL(join(demo,'report.html')).href);
+      assert.equal(await page.locator('img').first().evaluate(i=>i.naturalWidth),1280);
+    }finally{await browser.close()}
     const out=join(temp,'capture');
     await exec(process.execPath,[installed,'capture',fixture.origin,'--out',out,'--viewport','desktop'],{timeout:30000});
     assert.equal(JSON.parse(await readFile(join(out,'manifest.json'),'utf8')).status,'complete');
@@ -32,6 +44,8 @@ test('pack allowlist, fresh consumer install and installed compiled CLI capture'
     await access(join(comparison,'report.html'));
     await exec(process.execPath,[installed,'report',comparison,'--name','second.html'],{cwd:app,env:{...process.env,PLAYWRIGHT_BROWSERS_PATH:join(temp,'missing-browser')}});
     assert.deepEqual(await readFile(join(comparison,'report.html')),await readFile(join(comparison,'second.html')));
+    await exec(process.execPath,[npm,'uninstall','--offline','--no-audit','--ignore-scripts',pack.name],{cwd:app});
+    await assert.rejects(access(installed));
     console.log('Pack bytes',pack.size,'files',pack.files.length);
     await mkdir(resolve('artifacts'),{recursive:true});
     await writeFile(resolve('artifacts','package-files.json'),JSON.stringify(pack,null,2));

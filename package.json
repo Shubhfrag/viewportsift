@@ -2,11 +2,11 @@
   "name": "diffscope",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-first website capture and comparison utility",
+  "description": "Local visual review for website changes with repeat captures, layout and accessibility evidence in one offline HTML report",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18.0 <23"
+    "node": ">=22.18.0 <23 || >=24.22.3 <25"
   },
   "bin": {
     "diffscope": "dist/cli.js"
@@ -39,5 +39,21 @@
     "@types/node": "22.15.3",
     "typescript": "5.9.3",
     "@types/pngjs": "6.0.5"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shubhfrag/diffscope.git"
+  },
+  "homepage": "https://github.com/Shubhfrag/diffscope#readme",
+  "bugs": {
+    "url": "https://github.com/Shubhfrag/diffscope/issues"
+  },
+  "keywords": [
+    "visual-testing",
+    "screenshot-diff",
+    "playwright",
+    "accessibility",
+    "code-review",
+    "cli"
+  ]
 }

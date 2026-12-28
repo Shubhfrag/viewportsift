@@ -54,3 +54,8 @@ test('compiled CLI help, version and invalid arguments', () => {
     const r = cli(...args); assert.equal(r.status,2,r.stderr); assert(!r.stdout.includes('complete'));
   }
 });
+
+test('optional readiness budget stays within the sample deadline',()=>{
+  assert.equal(validateOptions(base).waitMs,0);
+  for(const waitMs of [-1,1000,0.2,10001])assert.throws(()=>validateOptions({...base,timeoutMs:1000,waitMs}),InputError);
+});

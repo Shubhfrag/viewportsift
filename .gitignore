@@ -3,3 +3,8 @@ dist/
 captures/
 artifacts/
 *.tgz
+
+review/
+.env*
+*.log
+.DS_Store

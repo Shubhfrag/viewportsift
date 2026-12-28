@@ -126,3 +126,15 @@ test('reject duplicate headers, interrupted data, unknown critical chunks and ba
   const unsupported=Buffer.from(png);unsupported[24]=16;
   assert.throws(()=>decodePng(unsupported),/8-bit/);
 });
+
+test('context and page creation failures do not strand an acquired context',async()=>{
+  for(const page of [true,false]){
+    let closed=0;
+    const browser={async newContext(){
+      if(!page)throw Error('context');
+      return {async newPage(){throw Error('page')},async close(){closed++}};
+    }};
+    const {sample}=await captureSample(browser,{},'desktop',new URL('http://localhost'),1,1000);
+    assert.equal(sample.status,'failed');assert.equal(closed,Number(page));
+  }
+});
