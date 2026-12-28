@@ -103,3 +103,26 @@ test('late context creation after a deadline is disposed',async()=>{
   assert.equal(r.sample.status,'failed');assert.equal(r.sample.errors[0].code,'context-timeout');
   await new Promise(resolve=>setTimeout(resolve,100));assert.equal(closed,true);
 });
+
+import { crc32 } from 'node:zlib';
+test('duplicate claims are ambiguous in both directions, including secondary keys',()=>{
+  const a=g([el('a',{id:'x'})]), b=g([el('b',{id:'x',testId:'t'}),el('c',{testId:'t'})]);
+  for(const [left,right] of [[a,b],[b,a],[g([el('a',{id:'x'}),el('b',{testId:'t'})]),g([el('c',{id:'x',testId:'t'})])]]){
+    const r=compareGeometry(left,right);
+    assert.equal(r.matches.length,0);
+    assert.equal(r.ambiguousCandidate.length,right.elements.length);
+    assert.equal(r.ambiguousBaseline.length,left.elements.length);
+  }
+});
+test('reject duplicate headers, interrupted data, unknown critical chunks and bad ancillary CRC',()=>{
+  const png=encodePng(image());
+  function chunk(name,data=Buffer.alloc(0)){
+    const b=Buffer.alloc(data.length+12);b.writeUInt32BE(data.length);b.write(name,4);data.copy(b,8);
+    b.writeUInt32BE(crc32(b.subarray(4,-4)),b.length-4);return b;
+  }
+  const bad=chunk('tEXt');bad[8]^=1;
+  for(const extra of [png.subarray(8,33),chunk('ABCD'),bad,Buffer.concat([chunk('IDAT'),chunk('tEXt')])])
+    assert.throws(()=>decodePng(Buffer.concat([png.subarray(0,33),extra,png.subarray(33)])),/PNG/);
+  const unsupported=Buffer.from(png);unsupported[24]=16;
+  assert.throws(()=>decodePng(unsupported),/8-bit/);
+});

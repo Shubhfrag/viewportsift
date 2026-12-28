@@ -15,6 +15,14 @@ export function matchGeometry(a: Geometry,b: Geometry) {
   const matches: Match[]=[];
   const used=new Set<number>(), blocked=new Set<number>();
   const ambiguous: number[]=[];
+  // A duplicate on either side also disqualifies a claim via the
+  // other key. Include candidate-only collisions in the inventory.
+  for (let k=0;k<2;k++) {
+    for (const [value,right] of bi[k]) {
+      if (right.length>1 || (ai[k].get(value)?.length??0)>1)
+        right.forEach(j=>blocked.add(j));
+    }
+  }
   // Build proposals first: a unique test ID and unique ID that point at
   // different candidates are contradictory, not a tie to break.
   const proposals = new Map<number,Match>();

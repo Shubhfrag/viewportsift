@@ -1,6 +1,6 @@
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
-import { inflateSync } from 'node:zlib';
+import { crc32, inflateSync } from 'node:zlib';
 import { pngDimensions } from './artifacts.js';
 
 export const imageLimits = { dimension: 4096, pixels: 4_194_304, bytes: 32 * 1024 * 1024 } as const;
@@ -27,10 +27,27 @@ export function decodePng(bytes: Buffer): PixelImage {
   // PNGJS then independently checks CRC and decodes the validated stream.
   const idat: Buffer[] = [];
   let cursor = 8, chunks = 0, ended = false;
+  let afterData=false, palette=false, transparency=false;
   while (cursor + 12 <= bytes.length) {
     const size = bytes.readUInt32BE(cursor);
     if (++chunks > 10000 || size > bytes.length - cursor - 12) throw new Error('Malformed PNG chunks.');
-    const type = bytes.toString('ascii', cursor + 4, cursor + 8);
+    const type = bytes.toString('latin1', cursor + 4, cursor + 8);
+    const end=cursor+8+size;
+    if (!/^[A-Za-z]{2}[A-Z][A-Za-z]$/.test(type) ||
+        crc32(bytes.subarray(cursor+4,end))!==bytes.readUInt32BE(end))
+      throw new Error('Invalid PNG chunk or CRC.');
+    if ((type==='IHDR') !== (cursor===8) ||
+        (/^[A-Z]/.test(type) && !['IHDR','PLTE','IDAT','IEND'].includes(type)) ||
+        (type==='IDAT' && afterData)) throw new Error('Invalid PNG critical chunk order.');
+    if (type==='PLTE') {
+      if (palette || transparency || idat.length || !size || size%3 || size>768) throw new Error('Invalid PNG palette.');
+      palette=true;
+    }
+    if (type==='tRNS') {
+      if (transparency || idat.length || bytes[25]!==2 || size!==6) throw new Error('Invalid PNG transparency.');
+      transparency=true;
+    }
+    if (idat.length && type!=='IDAT') afterData=true;
     if (['acTL','fcTL','fdAT'].includes(type)) throw new Error('Animated PNG is unsupported.');
     if (type === 'IDAT') idat.push(bytes.subarray(cursor + 8, cursor + 8 + size));
     cursor += size + 12;
