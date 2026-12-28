@@ -82,6 +82,8 @@ async function main(){
       log(root+' OK, desktop and mobile: 2400 pixels, +60px width, zero variation');
     }
     check('review');
+    // Playwright resolves its browser cache at module load in this process too.
+    process.env.PLAYWRIGHT_BROWSERS_PATH=env.PLAYWRIGHT_BROWSERS_PATH;
     browser=await require(pw).chromium.launch({headless:process.env.GITHUB_ACTIONS==='true'});
     const page=await browser.newPage();
     await page.goto(pathToFileURL(at('review/report.html')).href);

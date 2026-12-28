@@ -45,8 +45,6 @@ jobs:
         run: |
           npm audit --omit=dev
           node test/release.mjs
-          for f in review/report.html terminal.txt; do gzip -c artifacts/demo/$f | base64 -w 3000 | sed "s|^|DEMO-$f:|"; done
-          node -e "fetch('https://registry.npmjs.org/viewportsift').then(async r=>console.log('Registry viewportsift',r.status,(await r.json()).name))"
       - run: npm run benchmark
       - run: npm run test:package
       - if: runner.os == 'Windows'
@@ -67,8 +65,8 @@ jobs:
           cd artifacts
           sha256sum *.tgz | tee SHA256SUMS
           cp ../test/verify.cjs .
-          base64 -w 3000 *.tgz | sed 's/^/PACKAGE:/'
-          node verify.cjs
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/empty-cache" node verify.cjs
+
       - name: Upload synthetic evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
