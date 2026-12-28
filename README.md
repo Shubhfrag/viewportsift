@@ -15,7 +15,7 @@ npm test
 npm run test:package
 ```
 
-On Linux use `npx playwright install --with-deps chromium` to install system dependencies. During initial lockfile bootstrapping use npm install instead of npm ci.
+On Linux use `npx playwright install --with-deps chromium` to install system dependencies.
 
 ## Capture
 

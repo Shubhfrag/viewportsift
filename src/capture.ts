@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
-import { chromium, type Browser, type BrowserContext } from 'playwright';
+import { chromium, errors, type Browser, type BrowserContext } from 'playwright';
 import { ArtifactDirectory, pngDimensions, sha256 } from './artifacts.js';
 import { profiles, validateOptions, redactedUrl, type CaptureOptions, type Viewport } from './config.js';
 import { collectGeometry, geometryLimits } from './geometry.js';
@@ -63,7 +63,8 @@ class CaptureFailure extends Error {
   constructor(readonly code: string, message: string) { super(message); }
 }
 const issue = (error: unknown, code: string, message: string): Issue =>
-  error instanceof CaptureFailure ? { code: error.code, message: error.message } : { code, message };
+  error instanceof CaptureFailure ? { code: error.code, message: error.message } :
+    error instanceof errors.TimeoutError ? { code: code.replace(/-failed$/, '-timeout'), message: 'Browser operation timed out. Check page readiness or increase --timeout.' } : { code, message };
 
 async function bounded<T>(operation: () => Promise<T>, ms: number, code: string, message: string): Promise<T> {
   if (ms <= 0) throw new CaptureFailure(code, message);
@@ -85,9 +86,8 @@ async function captureSample(browser: Browser, directory: ArtifactDirectory, pro
   let context: BrowserContext | undefined;
   let png: Buffer | undefined;
   let stage = 'context';
-  const stageError = () => new CaptureFailure(stage + '-timeout', stage + ' exceeded the capture deadline.');
   const step = <T>(operation: () => Promise<T>, limit = remaining()) =>
-    bounded(operation, Math.min(limit, remaining()), stageError().code, stageError().message);
+    bounded(operation, Math.min(limit, remaining()), stage + '-timeout', stage + ' exceeded its time limit.');
 
   try {
     context = await step(() => browser.newContext({ ...settings, viewport: profiles[profile] }));
