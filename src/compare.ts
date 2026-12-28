@@ -95,7 +95,14 @@ export async function analyzeView(directory:Pick<ArtifactDirectory,'directory'|'
   if(analysis.classification.variationPixels||analysis.baseline.metrics.exactChangedPixels||analysis.candidate.metrics.exactChangedPixels||
      geometry.baselineVariation.changes.length||geometry.candidateVariation.changes.length||aria.baselineVariation.edits.length||aria.candidateVariation.edits.length)
     result.warnings.push('Repeat evidence differs. Screenshots, geometry and ARIA are sequential, not synchronized frame observations.');
-  const geometryDifferent=[geometry,geometry.repeat].some(v=>v.changes.length||v.unmatchedBaseline.length||v.unmatchedCandidate.length);
+  // Ambiguity is evidence about matching, not by itself a difference.
+  // Compare ordered unmatched observations without assigning them identities.
+  const geometryDifferent=[geometry,geometry.repeat].some((v,i)=>{
+    if(v.changes.length)return true;
+    const before=i?a2:a1,after=i?b2:b1;
+    return !isDeepStrictEqual(v.unmatchedBaseline.map(j=>before.geometry.elements[j]),
+      v.unmatchedCandidate.map(j=>after.geometry.elements[j]));
+  });
   const different=analysis.first.metrics.exactChangedPixels||analysis.repeat.metrics.exactChangedPixels||geometryDifferent||aria.first.edits.length||aria.repeat.edits.length;
   result.status=incomplete?'partial':'complete';
   result.outcome=incomplete?'unknown':different?'differences-observed':'no-differences-observed';

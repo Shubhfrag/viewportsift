@@ -160,6 +160,7 @@ test('observed outcomes, incomplete inventory and unavailable profiles stay dist
     return result.viewports[0];
   }
   const same=await check('same');
+  assert.equal(same.geometry.ambiguousCandidate,3);
   assert.equal(same.outcome,'no-differences-observed');assert(same.stability.variationPixels>0);
   assert.equal(same.stability.crossUnionPixels,0);
   await check('partial','both');

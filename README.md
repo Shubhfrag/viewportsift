@@ -1,6 +1,6 @@
 # DiffScope
 
-Local-first website capture and comparison utility. Phase 2 development; not yet released.
+Local-first website capture and comparison utility. Phase 3 review; not yet released.
 
 ## Development
 
@@ -47,7 +47,7 @@ mobile/ (same structure)
 
 Manifest schema 1 records requested/final URLs (credentials, query and fragment stripped), browser/runtime versions, settings, per-sample timings, status, errors and relative artifact paths. A complete capture has both samples and required artifacts for every requested viewport. Partial means some evidence exists but capture or cleanup failed. Failed means no usable capture evidence. Identical encoded PNG bytes only describe these two samples; differing bytes do not prove visible pixel differences. Geometry is sampled after the screenshot and ARIA after geometry, not atomically. DOM inventory is top-level light DOM, with nonzero rectangles, visible computed visibility and nonzero own opacity. It does not prove absence of occlusion, clipping or ancestor opacity. Rectangles are viewport-relative CSS pixels, including transforms as axis-aligned bounds; paths use nth-child positions and are not cross-version identities. Limits: 2,000 elements, 10,000 visited nodes, depth 64, attribute strings 256 characters. Truncation is warned. Iframe contents, shadow DOM geometry and canvas internals are not captured. ARIA uses the body snapshot (max 1 MiB), not a WCAG audit.
 
-No telemetry or account is required. Screenshots, ARIA snapshots and identifying attributes can contain private page content, including text shown by form controls; review before sharing. URL paths themselves may contain sensitive information. No user browser profiles, cookies or storage are read into metadata. Capture is a local CLI, not a service. Cross-platform rendering, dynamic page readiness and repeat stability are not guaranteed. Full-page screenshots and interactive reports are not implemented.
+No telemetry or account is required. Screenshots, ARIA snapshots and identifying attributes can contain private page content, including text shown by form controls; review before sharing. URL paths themselves may contain sensitive information. No user browser profiles, cookies or storage are read into metadata. Capture is a local CLI, not a service. Cross-platform rendering, dynamic page readiness and repeat stability are not guaranteed. Full-page screenshots are outside the scope of the capture engine.
 
 ## Compare
 
@@ -67,3 +67,23 @@ Geometry prefers unique test ID then unique ID with compatible tags and no confl
 `comparison.json` schema 1 records status/outcome, capture references, environment differences, algorithm options, per-viewport metrics, stability counts, geometry/ARIA summaries and relative evidence paths. Each analyzed viewport includes diff.png, repeat-diff.png, both raw diff masks, baseline/candidate variation masks, stability-mask.png, geometry-diff.json and aria-diff.json. Full validated captures live under baseline/ and candidate/. All data is local and may contain private page content. CI uploads synthetic fixtures only.
 
 Run `npm run test:comparison` after building and installing Chromium; `npm run benchmark` measures decode, comparison and output generation on the generated desktop/mobile and 1920x1080 synthetic images. These are machine-specific observations, not competing-engine benchmarks.
+
+## Review offline
+
+Both comparison CLI commands generate `report.html` alongside `comparison.json`. Open the HTML directly or copy it alone. No server, network connection or installed package is required for viewing.
+
+```sh
+diffscope compare http://localhost:3000 http://localhost:3001 --out review
+diffscope compare-captures review/baseline review/candidate --out second
+diffscope report ./review --name another.html
+```
+
+`report <bundle>` defaults to report.html. Use a fresh filename with 1–64 ASCII letters, digits, underscores or hyphens followed by .html. Existing files are never replaced. Generation validates both captures and replays analysis in memory without visiting either URL. It checks derived JSON and decoded PNG evidence against this engine, so incompatible older results may require compare-captures into a new directory. The programmatic comparison API continues to return raw evidence. CLI output failures exit 1 and preserve completed analysis. A partially analyzed comparison can show unavailable profiles when at least one profile has complete evidence or a truncated inventory. Missing or corrupt required artifacts fail generation.
+
+Use Swipe with a pointer or focus it and press the arrow keys, Home or End. Fit preserves proportions. At 100% one image pixel occupies one CSS pixel. Scroll the workspace for larger images. Pixel diff shows thresholded changes for the selected pair. Stability summarizes both pairs. Exact RGBA changes count toward the outcome even if the thresholded count is zero.
+
+Select a layout match to inspect the baseline (solid) and candidate (dashed) rectangles. Filter by tag, identifier or path. Structural matches are uncertain. ARIA shows ordered line edits and both versions' snapshots. These measurements cannot establish a defect.
+
+Choose **Region** and drag, or use **Add note**. The Notes tab exports Markdown for review and JSON for reimport into the same comparison. Import replaces the current list after confirmation. Save JSON before closing the tab. Up to 100 notes, 2,000 characters each, 8 MiB import. Regions use original image pixels. Inspect screenshots, URL paths, accessibility text, identifiers and feedback for sensitive information before sharing. Open only reports from a trusted generator.
+
+The report reader caps comparison.json at 1 MiB, each derived JSON file at 24 MiB and total derived input at 80 MiB. A 64 MiB budget covers base64 images and derived JSON, serialized data is capped at 64 MiB and final HTML at 65 MiB. Only decoded and re-encoded PNGs are embedded. A CSP hash permits the compiled viewer. Inline style rules and numeric style changes position overlays. External assets, connections, frames, objects and form submissions are blocked. This does not authenticate an HTML file modified after generation.
