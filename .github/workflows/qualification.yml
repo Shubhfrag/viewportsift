@@ -2,6 +2,7 @@ name: Phase 0B qualification
 on:
   push:
     branches: [qualification/phase-0b]
+    paths-ignore: [PROJECT_STATE.md]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
+        os: [ubuntu-24.04, windows-2022]
     defaults:
       run:
         working-directory: qualification
@@ -27,11 +28,7 @@ jobs:
         run: |
           node --version
           npm --version
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
+          npm ci --no-audit --no-fund
           npm ls playwright
       - name: Install Chromium on Linux
         if: runner.os == 'Linux'
