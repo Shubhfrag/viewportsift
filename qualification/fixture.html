@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiffScope qualification</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; color: #15263b; font: 16px Arial, sans-serif; }
+  main { margin: 24px auto; padding: 24px; width: min(640px, calc(100% - 32px)); background: white; }
+  h1 { margin: 0 0 16px; font-size: 24px; }
+  button { width: 120px; height: 40px; border: 0; background: #174b82; color: white; }
+  .changed button { width: 180px; background: #993d22; }
+</style>
+<main>
+  <h1>DiffScope qualification</h1>
+  <p>Controlled local browser fixture.</p>
+  <button type="button">Review</button>
+</main>
+<script>
+  if (location.search === '?changed=1') {
+    document.body.classList.add('changed');
+    document.querySelector('button').textContent = 'Review changes';
+  }
+</script>
+</html>
