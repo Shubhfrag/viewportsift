@@ -47,7 +47,7 @@ test('output reservation, no overwrite and finalization', async () => {
 test('compiled CLI help, version and invalid arguments', () => {
   const cli = (...args) => spawnSync(process.execPath,['dist/cli.js',...args],{encoding:'utf8',timeout:10000});
   const help = cli('--help');
-  assert.equal(help.status,0); assert.match(help.stdout,/diffscope capture/); assert.doesNotMatch(help.stdout,/diffscope compare/);
+  assert.equal(help.status,0); assert.match(help.stdout,/diffscope capture/); assert.match(help.stdout,/diffscope compare-captures/);
   const version = cli('--version');
   assert.equal(version.status,0); assert.equal(version.stdout.trim(),'0.1.0');
   for (const args of [[],['compare','a','b'],['capture','bad','--out','x'],['capture',base.url],['capture',base.url,'--out','x','--viewport','tablet'],['capture',base.url,'--out','x','--timeout','1e4'],['capture',base.url,'--out','x','--out','y']]) {

@@ -66,18 +66,22 @@ const issue = (error: unknown, code: string, message: string): Issue =>
   error instanceof CaptureFailure ? { code: error.code, message: error.message } :
     error instanceof errors.TimeoutError ? { code: code.replace(/-failed$/, '-timeout'), message: 'Browser operation timed out. Check page readiness or increase --timeout.' } : { code, message };
 
-async function bounded<T>(operation: () => Promise<T>, ms: number, code: string, message: string): Promise<T> {
+async function bounded<T>(operation: () => Promise<T>, ms: number, code: string, message: string, disposeLate?: (value: T) => Promise<unknown>): Promise<T> {
   if (ms <= 0) throw new CaptureFailure(code, message);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let expired = false;
   try {
     return await Promise.race([
-      operation(),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new CaptureFailure(code, message)), ms); })
+      Promise.resolve().then(operation).then(value => {
+        if (expired && disposeLate) void Promise.resolve().then(() => disposeLate(value)).catch(() => {});
+        return value;
+      }),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => { expired = true; reject(new CaptureFailure(code, message)); }, ms); })
     ]);
   } finally { if (timer) clearTimeout(timer); }
 }
 
-async function captureSample(browser: Browser, directory: ArtifactDirectory, profile: Viewport, url: URL, index: number, timeoutMs: number): Promise<{ sample: Sample; png?: Buffer }> {
+export async function captureSample(browser: Browser, directory: ArtifactDirectory, profile: Viewport, url: URL, index: number, timeoutMs: number): Promise<{ sample: Sample; png?: Buffer }> {
   const started = performance.now();
   const remaining = () => Math.max(0, Math.ceil(timeoutMs - (performance.now() - started)));
   const sample: Sample = { index, status: 'failed', startedAt: new Date().toISOString(), durationMs: 0, warnings: [], errors: [] };
@@ -86,12 +90,12 @@ async function captureSample(browser: Browser, directory: ArtifactDirectory, pro
   let context: BrowserContext | undefined;
   let png: Buffer | undefined;
   let stage = 'context';
-  const step = <T>(operation: () => Promise<T>, limit = remaining()) =>
-    bounded(operation, Math.min(limit, remaining()), stage + '-timeout', stage + ' exceeded its time limit.');
+  const step = <T>(operation: () => Promise<T>, limit = remaining(), disposeLate?: (value: T) => Promise<unknown>) =>
+    bounded(operation, Math.min(limit, remaining()), stage + '-timeout', stage + ' exceeded its time limit.', disposeLate);
 
   try {
-    context = await step(() => browser.newContext({ ...settings, viewport: profiles[profile] }));
-    const page = await step(() => context!.newPage());
+    context = await step(() => browser.newContext({ ...settings, viewport: profiles[profile] }), remaining(), ctx => ctx.close());
+    const page = await step(() => context!.newPage(), remaining(), late => late.close());
     stage = 'navigation';
     const response = await step(() => page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: Math.max(1, remaining()) }));
     sample.finalUrl = redactedUrl(page.url());

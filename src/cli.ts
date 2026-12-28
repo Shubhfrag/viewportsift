@@ -1,57 +1,84 @@
 #!/usr/bin/env node
 import { capture, version } from './capture.js';
+import { compare, compareCaptures, type CompareOptions } from './compare.js';
 import { InputError, validateOptions, type CaptureOptions, type ViewportSelection } from './config.js';
 
 const help = `Usage: diffscope capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>]
+       diffscope compare <baseline-url> <candidate-url> --out <directory> [options]
+       diffscope compare-captures <baseline-dir> <candidate-dir> --out <directory> [options]
        diffscope --help
        diffscope --version
 
-Capture two independent viewport samples of an HTTP or HTTPS page.
-Defaults: both viewports, 30000 ms per sample. Output directory must be empty or absent.`;
+Comparison options: --viewport desktop|mobile|both, --threshold 0..1 (default 0.1),
+--include-aa, --allow-environment-mismatch. URL comparisons also accept --timeout <ms>.
+Defaults: both viewports, 30000 ms per capture sample. Output must be empty or absent.
+Comparison exit 0 means completed analysis, with or without observed differences.`;
 
-export function parseArgs(args: string[]): CaptureOptions | 'help' | 'version' {
+type Parsed={command:'capture';options:CaptureOptions}|{command:'compare'|'compare-captures';options:CompareOptions}|'help'|'version';
+export function parseArgs(args: string[]): Parsed {
   if (args.length === 1 && args[0] === '--help') return 'help';
   if (args.length === 1 && args[0] === '--version') return 'version';
-  if (args[0] !== 'capture' || !args[1] || args[1].startsWith('--')) throw new InputError('Expected capture <url>. Use --help for usage.');
-  const options: CaptureOptions = { url: args[1], out: '' };
-  const seen = new Set<string>();
-  for (let i = 2; i < args.length; i += 2) {
-    const key = args[i], value = args[i + 1];
-    if (!['--out', '--viewport', '--timeout'].includes(key) || seen.has(key) || !value || value.startsWith('--')) {
-      throw new InputError('Invalid, repeated or missing option. Use --help for usage.');
-    }
+  const command=args[0],isCapture=command==='capture';
+  if(!isCapture&&command!=='compare'&&command!=='compare-captures')throw new InputError('Expected capture, compare or compare-captures. Use --help.');
+  const start=isCapture?2:3;
+  if(args.slice(1,start).length!==start-1||args.slice(1,start).some(v=>!v||v.startsWith('--')))throw new InputError('Missing required input. Use --help.');
+  const options:CompareOptions={baseline:args[1],candidate:args[2]??'',out:''};
+  const seen=new Set<string>();
+  for(let i=start;i<args.length;){
+    const key=args[i++];
+    if(seen.has(key))throw new InputError('Repeated option.');
     seen.add(key);
-    if (key === '--out') options.out = value;
-    else if (key === '--viewport') options.viewport = value as ViewportSelection;
-    else {
-      if (!/^\d+$/.test(value)) throw new InputError('Timeout must be an integer in milliseconds.');
-      options.timeoutMs = Number(value);
+    if(!isCapture&&(key==='--include-aa'||key==='--allow-environment-mismatch')){
+      if(key==='--include-aa')options.includeAA=true;else options.allowEnvironmentMismatch=true;
+      continue;
     }
+    const value=args[i++];
+    if(!value||value.startsWith('--'))throw new InputError('Invalid or missing option value.');
+    if(key==='--out')options.out=value;
+    else if(key==='--viewport')options.viewport=value as ViewportSelection;
+    else if(key==='--timeout'&&command!=='compare-captures'){
+      if(!/^\d+$/.test(value))throw new InputError('Timeout must be an integer in milliseconds.');
+      options.timeoutMs=Number(value);
+    }else if(key==='--threshold'&&!isCapture){
+      if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)||Number(value)<0||Number(value)>1)throw new InputError('Threshold must be between 0 and 1.');
+      options.threshold=Number(value);
+    }else throw new InputError('Unsupported option. Use --help.');
   }
-  validateOptions(options);
-  return options;
+  const captureOptions={url:options.baseline,out:options.out,viewport:options.viewport,timeoutMs:options.timeoutMs};
+  validateOptions(command==='compare-captures'?{...captureOptions,url:'http://localhost'}:captureOptions);
+  if(isCapture)return {command,options:captureOptions};
+  if(command==='compare')validateOptions({...captureOptions,url:options.candidate});
+  return {command,options};
 }
 
-async function main(args: string[]) {
-  let parsed: ReturnType<typeof parseArgs>;
-  try { parsed = parseArgs(args); }
-  catch (error) {
-    console.error(error instanceof InputError ? error.message : 'Invalid arguments.');
-    return 2;
-  }
-  if (parsed === 'help') { console.log(help); return 0; }
-  if (parsed === 'version') { console.log(version); return 0; }
-  try {
-    const result = await capture(parsed);
-    console.log('Capture ' + result.status + '. See manifest.json in the output directory.');
-    for (const error of [...result.errors, ...result.viewports.flatMap(v => [...v.errors, ...v.samples.flatMap(s => s.errors)])]) {
-      console.error(error.code + ': ' + error.message);
+async function main(args:string[]){
+  try{
+    const parsed=parseArgs(args);
+    if(parsed==='help'){console.log(help);return 0;}
+    if(parsed==='version'){console.log(version);return 0;}
+    if(parsed.command==='capture'){
+      const result=await capture(parsed.options);
+      console.log('Capture '+result.status+'. See manifest.json in the output directory.');
+      for(const error of [...result.errors,...result.viewports.flatMap(v=>[...v.errors,...v.samples.flatMap(s=>s.errors)])])console.error(error.code+': '+error.message);
+      for(const v of result.viewports)for(const s of v.samples)for(const warning of s.warnings)console.error('Warning: '+warning);
+      return result.status==='complete'?0:1;
     }
-    for (const v of result.viewports) for (const s of v.samples) for (const warning of s.warnings) console.error('Warning: ' + warning);
-    return result.status === 'complete' ? 0 : 1;
-  } catch {
-    console.error('Could not initialize or finalize the output. Use a writable, empty directory (not a symlink).');
+    const result=await (parsed.command==='compare'?compare(parsed.options):compareCaptures(parsed.options));
+    for(const v of result.viewports){
+      console.log(v.profile+': '+v.status);
+      if(v.pixels&&v.stability)console.log('  Thresholded pixels: '+v.pixels.first.thresholdedChangedPixels+'/'+v.pixels.first.totalPixels+' ('+v.pixels.first.changedPercent.toFixed(3)+'%) in first pair; '+v.stability.variationPixels+' observed variation pixels');
+      if(v.geometry)console.log('  Layout observations: '+v.geometry.firstChanges+' changed matches; '+v.geometry.unmatchedBaseline+'/'+v.geometry.unmatchedCandidate+' unmatched');
+      if(v.aria)console.log('  ARIA lines: +'+v.aria.firstAdded+' -'+v.aria.firstRemoved);
+      for(const e of v.errors)console.error(e);
+      for(const w of v.warnings)console.error('Warning: '+w);
+    }
+    for(const e of result.errors)console.error(e);
+    console.log('Comparison '+result.status+'. Evidence: comparison.json');
+    return result.status==='complete'?0:1;
+  }catch(error){
+    if(error instanceof InputError){console.error(error.message);return 2;}
+    console.error('Could not initialize or finalize evidence. Check input directories and use a separate writable, empty output directory.');
     return 1;
   }
 }
-process.exitCode = await main(process.argv.slice(2));
+process.exitCode=await main(process.argv.slice(2));

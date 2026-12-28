@@ -26,6 +26,9 @@ test('pack allowlist, fresh consumer install and installed compiled CLI capture'
     const out=join(temp,'capture');
     await exec(process.execPath,[installed,'capture',fixture.origin,'--out',out,'--viewport','desktop'],{timeout:30000});
     assert.equal(JSON.parse(await readFile(join(out,'manifest.json'),'utf8')).status,'complete');
+    const comparison=join(temp,'comparison');
+    await exec(process.execPath,[installed,'compare-captures',out,out,'--out',comparison,'--viewport','desktop'],{timeout:30000,env:{...process.env,PLAYWRIGHT_BROWSERS_PATH:join(temp,'missing-browser')}});
+    assert.equal(JSON.parse(await readFile(join(comparison,'comparison.json'),'utf8')).status,'complete');
     await mkdir(resolve('artifacts'),{recursive:true});
     await writeFile(resolve('artifacts','package-files.json'),JSON.stringify(pack,null,2));
   } finally { await fixture.close(); await rm(temp,{recursive:true,force:true}); }
