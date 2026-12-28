@@ -109,7 +109,11 @@ function validateGeometry(value:unknown):Geometry{
     check([e.id,e.testId,e.role].every(v=>v===null||string(v,256))&&typeof e.intersectsViewport==='boolean','Invalid geometry attributes.');
     check([r.x,r.y,r.width,r.height].every(v=>number(v)&&Math.abs(v)<=1e9)&&number(r.width)&&r.width>0&&number(r.height)&&r.height>0,'Invalid geometry rectangle.');
   }
-  return value as Geometry;
+  // Do not propagate unrecognized input fields into derived evidence.
+  const inventory=value as Geometry;
+  return {...inventory,elements:inventory.elements.map(({tag,id,testId,role,path,rect,intersectsViewport})=>({
+    tag,id,testId,role,path,intersectsViewport,rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}
+  }))};
 }
 function validateManifest(value:unknown):CaptureManifest {
   const m=object(value);

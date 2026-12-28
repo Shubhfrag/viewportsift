@@ -6,7 +6,7 @@ export function review(){
   }
   const box=(p:HTMLElement,c='')=>el(p,'div','',c);
   function button(p:HTMLElement,label:string,click:()=>void,on=false){
-    const b=el(p,'button',label,on?'active':'');b.onclick=click;return b;
+    const b=el(p,'button',label,on?'active':'');b.onclick=click;if(p===nav||p.className==='group')b.setAttribute('aria-pressed',String(on));return b;
   }
   function select(p:HTMLElement,label:string,items:string[],index:number,change:(n:number)=>void){
     const s=el(p,'select');s.setAttribute('aria-label',label);
@@ -40,7 +40,7 @@ export function review(){
   }
   function reset(){selected=-1;mark=false;draft=undefined;editing=-1}
   function change(fn:()=>void){
-    if(draft?.text&& !confirm('Discard the unsaved draft?'))return;
+    if(draft?.text&& !confirm('Discard the unsaved draft?')){render();return}
     reset();fn();render();
   }
   function render(){
@@ -56,7 +56,7 @@ export function review(){
       const strip=box(tools,'group');
       modes.forEach((m,i)=>button(strip,m,()=>change(()=>{state.mode=i;if(i>=4)tab=0}),state.mode===i));
       el(tools,'span','','spacer');
-      select(tools,'Zoom',['Fit','50%','100%','150%','200%'],state.zoom,i=>{state.zoom=i;draw()});
+      select(tools,'Zoom',['Fit','50%','100%','150%','200%'],state.zoom,i=>{state.zoom=i;work.classList.toggle('wide',dim.width>dim.height&&state.mode!==2&&!i);draw()});
       button(tools,mark?'Cancel region':'＋ Region',()=>{if(mark){mark=false;render()}else change(()=>{mark=true})},mark);
       button(tools,'Add note',()=>change(()=>begin(-1)),false).className='primary';
       const mode=state.mode;
@@ -66,8 +66,10 @@ export function review(){
       }
     }else el(tools,'b','Evidence unavailable for this viewport');
     el(foot,'span',view.profile+' · '+view.status+'  /  '+(view.compatibility?.status??'Unavailable'));
+    if(state.match>=0)button(foot,'Clear layout highlight',()=>change(()=>state.match=-1));
     el(foot,'span',mark?'Drag on the image to mark a region':dim?'Sequential evidence · Two samples per version':'See details');
     el(foot,'span','Private evidence · Check before sharing');
+    work.classList.toggle('wide',!!dim&&dim.width>dim.height&&state.mode!==2&&!state.zoom);
     draw();inspect();
   }
   function draw(){
@@ -156,6 +158,7 @@ export function review(){
       }
       el(panel,'h3','Stability · thresholded pixels');
       row('Within-version variation',t.variationPixels);row('Cross-pair union',t.crossUnionPixels);
+      row('Outside variation',t.outsideVariationPixels);
       row('Blue · variation only',t.variationPixels-t.overlapPixels,'blue');
       row('Amber · overlap',t.overlapPixels,'amber');
       row('Red · both pairs outside variation',t.consistentOutsideVariationPixels,'red');
@@ -166,7 +169,7 @@ export function review(){
     if(tab===1){
       const g=state.pair?view.layout.repeat:view.layout;
       el(panel,'h2','Changed matches · '+g.changes.length);
-      el(panel,'p','Structural paths have low confidence. Rectangles use CSS pixels and were measured after the screenshot.');
+      el(panel,'p','Structural paths have low confidence. CSS pixels measured after capture · 0.5 px tolerance.');
       const title=(e:any)=>e.tag+(e.testId?' [test: '+e.testId+']':'')+(e.id?' #'+e.id:'');
       const info=box(panel),search=el(panel,'input');search.placeholder='Filter tag, ID or path';search.setAttribute('aria-label',search.placeholder);
       const list=box(panel,'list');
@@ -184,10 +187,14 @@ export function review(){
       search.oninput=show;show();
       const c=g.changes[state.match];
       if(c){
-        const fmt=(r:any)=>[r.x,r.y,r.width,r.height].map(n=>+n.toFixed(2)).join('  ');
-        el(info,'b',title(c.before)+' → '+title(c.after));
-        el(info,'p',c.evidence+' · '+c.confidence+' confidence · '+(c.repeatMeasurement??'Repeat observation').replaceAll('-',' '));
-        el(info,'pre','          x   y   width   height\nA solid   '+fmt(c.before.rect)+'\nB dashed  '+fmt(c.after.rect)+'\nΔ         '+fmt(c.delta));
+        const fmt=(r:any)=>[r.x,r.y,r.width,r.height].map(n=>String(+n.toFixed(2)));
+        el(info,'b',title(c.before)===title(c.after)?title(c.before):title(c.before)+' → '+title(c.after));
+        el(info,'p',(c.confidence==='low'?'Structural · low confidence':'Unique '+c.evidence)+' · '+(c.repeatMeasurement??'Repeat observation').replaceAll('-',' '));
+        const grid=el(info,'table');
+        for(const [label,values] of [['','X Y W H'.split(' ')],['A solid',fmt(c.before.rect)],['B dashed',fmt(c.after.rect)],['Delta',fmt(c.delta)]] as [string,string[]][]){
+          const r=el(grid,'tr');
+          for(const x of [label,...values])el(r,label?'td':'th',x);
+        }
         el(info,'p','Intersects viewport · '+c.before.intersectsViewport+' → '+c.after.intersectsViewport);
         button(info,'Note on match',()=>change(()=>begin(-1)));
       }
@@ -249,7 +256,7 @@ export function review(){
     button(actions,'Import JSON',()=>file.click());
     file.onchange=async()=>{
       try{
-        const f=file.files?.[0];if(!f||f.size>4*1024*1024)throw Error();
+        const f=file.files?.[0];if(!f||f.size>8*1024*1024)throw Error();
         const doc=JSON.parse(await f.text());
         if(doc.id!==data.id||doc.version!==1||!Array.isArray(doc.notes)||doc.notes.length>100)throw Error();
         const imported=doc.notes.map((n:Note)=>{
@@ -281,11 +288,11 @@ export function review(){
     });
   }
   function download(json:boolean){
-    const records=notes.map(n=>({...n,context:context(n),dimensions:data.views[n.view].dimensions,
-      measured:match(n),pixels:data.views[n.view].pixels[n.pair?'repeat':'first']}));
+    const records=notes.map(n=>({...n,context:context(n),profile:data.views[n.view].profile,dimensions:data.views[n.view].dimensions,
+      measured:match(n),stability:n.mode===5?data.views[n.view].stability:undefined,pixels:data.views[n.view].pixels[n.pair?'repeat':'first']}));
     const content=json?JSON.stringify({version:1,id:data.id,notes:records},null,2):
       '# DiffScope review\n\nComparison '+data.id+'\n\n'+records.map((n,i)=>
-        '## '+(i+1)+' · '+n.context+'\n\nMeasured evidence\n\n    '+JSON.stringify({pixels:n.pixels,layout:n.measured})+
+        '## '+(i+1)+' · '+n.context+'\n\nMeasured evidence\n\n    '+JSON.stringify({pixels:n.pixels,layout:n.measured,stability:n.stability})+
         '\n\nReviewer request\n\n    '+n.text.replace(/\r\n?|\n/g,'\n    ')).join('\n\n');
     const a=el(document.body,'a');a.download='review.'+(json?'json':'md');
     a.href=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}));a.click();a.remove();
@@ -369,6 +376,11 @@ textarea{min-height:125px}
 .chosen{background:#edf4ff}
 dialog{width:min(92vw,540px);max-height:82vh;overflow:auto;border:1px solid var(--border);padding:24px;border-radius:8px;overflow-wrap:anywhere}
 dialog::backdrop{background:#10233870}
+footer button{font-size:11px;padding:0 6px}
+.panel table+p{margin-top:8px}
+.panel td{overflow-wrap:anywhere}
+.panel input[type=file]{display:none}
+@media(min-width:1500px){.row,table,p,.labels{font-size:13px}.panel{padding:20px}.row{padding:6px 0}}
 footer{justify-content:space-between;padding-block:5px;border-top:1px solid var(--border);font-size:11px}
 @media(max-width:980px){
 body{height:auto}main{display:block}.work{height:60vh}aside{border:0}.panel{overflow:visible}
@@ -378,5 +390,5 @@ header,.tools{padding:7px;gap:5px}button,select{font-size:12px;padding:6px}
 header .spacer,.tools .spacer{display:none}header select{margin-left:auto}.tools select{margin-right:auto}
 footer{flex-wrap:wrap}.labels{padding:6px}.panel{padding:12px}.row{font-size:13px}
 }
-@media(max-width:520px){.work{height:48vh}.brand{width:100%}header select{margin:0}.labels span{max-width:49%}}
+@media(max-width:520px){.work.wide{height:calc(56vw + 54px);min-height:0}.work{height:62svh;min-height:330px}.brand{font-size:16px;margin-right:auto}header select{margin:0;order:5;flex:auto}.status{order:0;width:auto;font-size:11px}.labels span:not(:only-child){max-width:49%}.tools{gap:4px}}
 `;

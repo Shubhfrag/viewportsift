@@ -1,3 +1,7 @@
+import {cp} from 'node:fs/promises';
+import {compareCaptures} from '../dist/compare.js';
+import {decodePng,encodePng} from '../dist/pixels.js';
+import {sha256} from '../dist/artifacts.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -110,6 +114,9 @@ test('standalone real comparison, interaction, feedback and offline isolation',{
   assert.match(await readFile(join(out,'review.md'),'utf8'),/Reviewer request/);
   await click('Delete');await page.locator('input[type=file]').setInputFiles(json);
   await page.locator('.note').waitFor();assert.equal(await page.locator('.note pre').textContent(),attack);
+  doc.notes[0].rect.x=-1;
+  await page.locator('input[type=file]').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
+  await page.getByText(/Import rejected/).waitFor();
   assert.equal(await page.evaluate(()=>window.pwned),undefined);
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
   await rename(join(dir,'hidden'),bundle);
@@ -118,8 +125,62 @@ test('standalone real comparison, interaction, feedback and offline isolation',{
   for(const mutate of [c=>c.schemaVersion=9,c=>c.viewports[0].evidence.diff='../secret.png',c=>c.viewports[0].pixels.first.exactChangedPixels=-1]){
     const c=structuredClone(original);mutate(c);await writeFile(path,JSON.stringify(c));await assert.rejects(report(bundle,'invalid.html'));
   }
+  await assert.rejects(report(bundle,'../elsewhere.html'));
+  const partial=structuredClone(original);partial.status='partial';partial.outcome='unknown';
+  partial.viewports[1]={profile:'mobile',status:'failed',outcome:'unknown',errors:[attack],warnings:[]};
+  await writeFile(path,JSON.stringify(partial));
+  const hostile=await report(bundle,'hostile.html');
+  page.once('dialog',d=>d.accept());
+  await page.goto(pathToFileURL(hostile).href);
+  await select('Viewport',1);
+  assert((await page.locator('aside').textContent()).includes(attack));
+  assert.equal(await page.locator('img').count(),0);
+  assert.equal(await page.evaluate(()=>window.pwned),undefined);
   await writeFile(path,JSON.stringify(original));
   const png=join(bundle,'desktop','diff.png');await writeFile(png,'not png');await assert.rejects(report(bundle,'bad.html'));
   await rm(png);await assert.rejects(report(bundle,'missing.html'));
   await truncate(path,1048577);await assert.rejects(report(bundle,'large.html'));
+});
+
+test('observed outcomes, incomplete inventory and unavailable profiles stay distinct',{timeout:120000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'scope-truth-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {server,url}=await local();
+  const a=join(dir,'a'),b=join(dir,'b');
+  try{await cli('capture',url+'/a','--out',a,'--viewport','desktop')}finally{server.close();server.closeAllConnections()}
+  await cp(a,b,{recursive:true});
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage();page.setDefaultTimeout(5000);
+  async function check(name,viewport='desktop'){
+    const out=join(dir,name);
+    const result=await compareCaptures({baseline:a,candidate:b,out,viewport,allowEnvironmentMismatch:true});
+    const file=await report(out);
+    await page.goto(pathToFileURL(file).href);
+    assert.equal(await page.locator('.status').textContent(),result.status+' · '+result.outcome.replaceAll('-',' '));
+    return result.viewports[0];
+  }
+  const same=await check('same');
+  assert.equal(same.outcome,'no-differences-observed');assert(same.stability.variationPixels>0);
+  assert.equal(same.stability.crossUnionPixels,0);
+  await check('partial','both');
+  await page.getByLabel('Viewport',{exact:true}).selectOption({index:1});
+  assert.match(await page.locator('aside').innerText(),/unavailable/i);
+  assert.equal(await page.locator('img').count(),0);
+  const path=join(b,'manifest.json'),m=JSON.parse(await readFile(path,'utf8')),view=m.viewports[0];
+  const shot=view.samples[0].screenshot,png=join(b,shot.path),im=decodePng(await readFile(png));
+  im.data[0]^=1;const bytes=encodePng(im);shot.sha256=sha256(bytes);
+  await writeFile(png,bytes);await writeFile(join(b,view.metadata),JSON.stringify(view));
+  await writeFile(path,JSON.stringify(m));
+  const subtle=await check('exact');
+  assert.equal(subtle.pixels.first.exactChangedPixels,1);assert.equal(subtle.pixels.first.thresholdedChangedPixels,0);
+  assert.match(await page.locator('aside').innerText(),/Exact changes count/);
+  m.platform='another platform';await writeFile(path,JSON.stringify(m));
+  const geometry=join(b,view.samples[0].geometry),g=JSON.parse(await readFile(geometry,'utf8'));
+  g.truncated=true;g.elements.find(e=>!e.id&&!e.testId).rect.x+=3;
+  await writeFile(geometry,JSON.stringify(g));
+  const incomplete=await check('truncated');
+  assert.equal(incomplete.outcome,'unknown');
+  await page.getByRole('button',{name:'Layout',exact:true}).click();
+  const text=await page.locator('aside').innerText();
+  assert.match(text,/truncated/);assert.match(text,/environments differ/);assert.match(text,/· low/);
 });

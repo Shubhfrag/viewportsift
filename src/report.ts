@@ -35,7 +35,8 @@ export async function report(input:string,name='report.html'){
     &&new Set(c.requestedViewports).size===c.viewports.length
     &&isDeepStrictEqual(c.requestedViewports,c.viewports.map(v=>v.profile))
     &&c.requestedViewports.every(p=>p==='desktop'||p==='mobile'));
-  const complete=c.viewports.every(v=>v.status==='complete')&&!messages(c.errors).length;
+  const errors=messages(c.errors);
+  const complete=c.viewports.every(v=>v.status==='complete')&&!errors.length;
   valid(c.status===(complete?'complete':'partial')&&c.outcome===(complete?
     c.viewports.some(v=>v.outcome==='differences-observed')?'differences-observed':'no-differences-observed':'unknown'));
   const left=await loadCapture(join(root,'baseline')),right=await loadCapture(join(root,'candidate'));
@@ -45,7 +46,7 @@ export async function report(input:string,name='report.html'){
     const p=v.profile;
     const warnings=[...messages(v.errors),...messages(v.warnings)];
     if(v.status==='failed'){
-      valid(v.outcome==='unknown'&&v.errors.length&&!v.evidence&&!v.geometry&&!v.aria&&!v.pixels&&!v.stability);
+      valid(v.outcome==='unknown'&&v.errors.length&&!v.evidence&&!v.geometry&&!v.aria&&!v.pixels&&!v.stability&&!v.dimensions);
       views.push({profile:p,status:v.status,warnings});continue;
     }
     const x=left.viewports.get(p),y=right.viewports.get(p);
@@ -82,7 +83,9 @@ export async function report(input:string,name='report.html'){
   }
   valid(views.some(v=>'images' in v));
   const urls=[left.manifest.requestedUrl,right.manifest.requestedUrl];
-  const id=sha256(Buffer.concat([raw,left.files.get('manifest.json')!,right.files.get('manifest.json')!]));
+  const identity=createHash('sha256').update(raw);
+  for(const capture of [left,right])for(const bytes of capture.files.values())identity.update(sha256(bytes));
+  const id=identity.digest('hex');
   const data=JSON.stringify({id,urls,views,status:c.status,outcome:c.outcome,threshold:a.threshold,aa:a.includeAA,
     warnings:[...messages(c.warnings),...c.errors]}).replaceAll('<','\\u003c');
   valid(Buffer.byteLength(data)<=64*MiB);
