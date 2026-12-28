@@ -1,9 +1,9 @@
-# DiffScope 0.1.0 release candidate
+# DiffScope 0.1.0 · publication gate
 
-Private, unpublished. Draft PR #1 targets Phase 3. No launch or merge approved. Earlier engineering records remain in Git history at 01bf42611f12e3ccdaf50026726a46cf0783b705.
+Private release review against Phase 3. Do not merge or publish without approval.
 
-[Validation](https://github.com/Shubhfrag/diffscope/actions/runs/52387286995) at d47469af900b30e8aa2e067ca33789823e804d4c passed 40 tests each on Ubuntu 24.04 / Node 24.22.3 and Windows Server 2022 and macOS 15 / Node 22.23.5. No test skips. The Linux candidate has 29 files, 38,921 bytes, SHA-256 09491d6b269e12178c68c2a606941c7ebcfeafa0379d9e4bdea14a078dddcb28. npm audit reported zero known production vulnerabilities.
+[Release validation](https://github.com/Shubhfrag/diffscope/actions/runs/52392089320) at ca28e9b44e2135d6ebb3ce6aac265a78d79c2722 passed 40 tests each on Windows Server 2022 and macOS 15 (22.23.5) and Ubuntu 24.04 (24.22.3). Windows tarball 39,006 bytes, SHA-256 6eef38c03ccc629d2348c22ee85dd64af73898f36966e8570b2effdd8033cd8c. Replaces the previous 09491d6b candidate.
 
-On the Ubuntu runner, the synthetic 1,673-element desktop comparison took 5.13 s including report generation. Replay took 1.44 s and peaked at 162 MiB CLI RSS. These are single observations, not worst-case memory limits. Reproduce with node test/release.mjs after build and browser installation in a clean checkout.
+[Direct Windows Node 26.15.1](https://github.com/Shubhfrag/diffscope/actions/runs/52389455477) passed install, typecheck, build and 19 unit tests but timed out after Chromium download. Support unchanged. Additional hosted verification bootstrapped temporary Node 24.22.3 from Node 26, installed the package, checked two fixture URLs and the standalone report, replayed saved evidence without Chromium and cleaned up. Physical Windows verification still requires running node verify.cjs outside the network-restricted agent.
 
-Physical Windows Edge review passed. Locked local installation remains unverified due to unavailable supported Node runtime and denied npm network access. Before launch, resolve the existing diffscope executable name collision, check registry permissions, review history and enable private reporting. Repeat validation on the exact publication commit. See README for usage.
+Before publication: approve identity (ViewportSift recommended, unchanged pending approval), verify npm rights, review logs and attribution, enable private reporting, validate the final publication tree and review a main-targeted PR. This PR targets Phase 3.
