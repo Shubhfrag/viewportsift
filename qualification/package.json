@@ -1,0 +1,16 @@
+{
+  "name": "diffscope-qualification",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0 <23"
+  },
+  "scripts": {
+    "test": "node --test browser.test.ts"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}
