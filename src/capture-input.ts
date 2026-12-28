@@ -124,6 +124,7 @@ function validateManifest(value:unknown):CaptureManifest {
   const browser=object(m.browser);check(browser.name==='chromium'&&string(browser.version,128)&&browser.version.length>0,'Unsupported capture browser.');
   const s=object(m.settings),shot=object(s.screenshot),limits=object(s.geometryLimits);
   check(number(s.deviceScaleFactor)&&s.deviceScaleFactor>0&&s.deviceScaleFactor<=4&&[s.locale,s.timezoneId,s.colorScheme,s.reducedMotion].every(v=>string(v,128))&&integer(s.timeoutMs,1000,120000)&&integer(s.fontTimeoutMs,1,120000)&&integer(s.ariaMaxBytes,1,ariaLimits.bytes),'Invalid capture settings.');
+  check(s.waitMs===undefined||integer(s.waitMs,0,10000),'Invalid readiness delay.');
   check(shot.animations==='disabled'&&shot.caret==='hide'&&shot.scale==='css'&&shot.fullPage===false,'Unsupported screenshot settings.');
   check(integer(limits.elements,1,2000)&&integer(limits.scanned,1,10000)&&integer(limits.depth,1,64)&&integer(limits.attributeLength,1,256),'Unsupported geometry limits.');
   check(Array.isArray(m.requestedViewports)&&m.requestedViewports.length>=1&&m.requestedViewports.length<=2&&m.requestedViewports.every(profile)&&new Set(m.requestedViewports).size===m.requestedViewports.length,'Invalid requested viewport profiles.');
@@ -187,7 +188,7 @@ export async function loadCapture(root:string):Promise<LoadedCapture>{
     requestedViewports:manifest.requestedViewports,browser:{name:manifest.browser.name,version:manifest.browser.version},playwrightVersion:manifest.playwrightVersion,
     nodeVersion:manifest.nodeVersion,platform:manifest.platform,arch:manifest.arch,
     settings:{deviceScaleFactor:s.deviceScaleFactor,locale:s.locale,timezoneId:s.timezoneId,colorScheme:s.colorScheme,reducedMotion:s.reducedMotion,
-      screenshot:{animations:s.screenshot.animations,caret:s.screenshot.caret,scale:s.screenshot.scale,fullPage:s.screenshot.fullPage},timeoutMs:s.timeoutMs,fontTimeoutMs:s.fontTimeoutMs,
+      screenshot:{animations:s.screenshot.animations,caret:s.screenshot.caret,scale:s.screenshot.scale,fullPage:s.screenshot.fullPage},timeoutMs:s.timeoutMs,...(s.waitMs===undefined?{}:{waitMs:s.waitMs}),fontTimeoutMs:s.fontTimeoutMs,
       geometryLimits:{elements:s.geometryLimits.elements,scanned:s.geometryLimits.scanned,depth:s.geometryLimits.depth,attributeLength:s.geometryLimits.attributeLength},ariaMaxBytes:s.ariaMaxBytes},
     startedAt:manifest.startedAt,durationMs:manifest.durationMs,viewports:cleanViews,warnings:manifest.warnings,errors:[]};
   files.set('manifest.json',Buffer.from(JSON.stringify(clean,null,2)+'\n'));

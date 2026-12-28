@@ -30,7 +30,7 @@ test('PNG header validation and hashing', () => {
   assert.equal(sha256(Buffer.from('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
 test('output reservation, no overwrite and finalization', async () => {
-  const dir = await mkdtemp(join(tmpdir(),'diffscope-unit-'));
+  const dir = await mkdtemp(join(tmpdir(),'viewportsift-unit-'));
   try {
     const a = await ArtifactDirectory.open(dir);
     await a.json('manifest.json',{status:'incomplete'});
@@ -47,10 +47,15 @@ test('output reservation, no overwrite and finalization', async () => {
 test('compiled CLI help, version and invalid arguments', () => {
   const cli = (...args) => spawnSync(process.execPath,['dist/cli.js',...args],{encoding:'utf8',timeout:10000});
   const help = cli('--help');
-  assert.equal(help.status,0); assert.match(help.stdout,/diffscope capture/); assert.match(help.stdout,/diffscope compare-captures/);
+  assert.equal(help.status,0); assert.match(help.stdout,/viewportsift capture/); assert.match(help.stdout,/viewportsift compare-captures/);
   const version = cli('--version');
   assert.equal(version.status,0); assert.equal(version.stdout.trim(),'0.1.0');
   for (const args of [[],['compare','a','b'],['capture','bad','--out','x'],['capture',base.url],['capture',base.url,'--out','x','--viewport','tablet'],['capture',base.url,'--out','x','--timeout','1e4'],['capture',base.url,'--out','x','--out','y']]) {
     const r = cli(...args); assert.equal(r.status,2,r.stderr); assert(!r.stdout.includes('complete'));
   }
+});
+
+test('optional readiness budget stays within the sample deadline',()=>{
+  assert.equal(validateOptions(base).waitMs,0);
+  for(const waitMs of [-1,1000,0.2,10001])assert.throws(()=>validateOptions({...base,timeoutMs:1000,waitMs}),InputError);
 });

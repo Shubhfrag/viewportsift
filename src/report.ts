@@ -23,8 +23,10 @@ const parse=(b:Buffer)=>JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(b
 export async function report(input:string,name='report.html'){
   valid(/^[a-zA-Z0-9_-]{1,64}\.html$/.test(name)&&! /^(con|prn|aux|nul|com\d|lpt\d)\./i.test(name));
   const root=await captureRoot(input),reader=new Reader(root);
-  const raw=await reader.read('comparison.json',MiB);
+  const raw= await reader.read('comparison.json',MiB);
   const c:ComparisonResult=parse(raw),a=c.algorithm;
+  valid(Object.keys(c).every(k=>'schemaVersion diffscopeVersion status outcome baseline candidate requestedViewports algorithm allowEnvironmentMismatch evidenceSynchronization viewports warnings errors startedAt durationMs'.split(' ').includes(k)));
+  valid(Object.keys(a).every(k=>'name version threshold includeAA exact geometryToleranceCssPx'.split(' ').includes(k)));
   valid(c.schemaVersion===1&&c.baseline==='baseline/manifest.json'&&c.candidate==='candidate/manifest.json'
     &&typeof c.diffscopeVersion==='string'&&typeof c.startedAt==='string'&&Number.isFinite(Date.parse(c.startedAt))
     &&Number.isFinite(c.durationMs)&&c.durationMs>=0&&typeof c.allowEnvironmentMismatch==='boolean'
@@ -64,9 +66,9 @@ export async function report(input:string,name='report.html'){
       async write(path,value){
         valid(Buffer.isBuffer(value));
         const bytes=await reader.read(path,imageLimits.bytes);
-        const actual=decodePng(bytes);
-        valid(bytes.equals(value)||isDeepStrictEqual(actual,decodePng(value)));
-        if(/\/(diff|repeat-diff|stability-mask)\.png$/.test(path))embed(path.split('/')[1],encodePng(actual));
+        // Byte equality with freshly encoded engine output also proves validity.
+        if(!bytes.equals(value))valid(isDeepStrictEqual(decodePng(bytes),decodePng(value)));
+        if(/\/(diff|repeat-diff|stability-mask)\.png$/.test(path))embed(path.split('/')[1],value);
         return path;
       },
       async json(path,value){
@@ -92,8 +94,8 @@ export async function report(input:string,name='report.html'){
   const script='('+review.toString().replace(/\r\n?/g,'\n')+')()';
   const hash=createHash('sha256').update(script).digest('base64');
   const policy="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-"+hash+"'";
-  const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+
-    '"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DiffScope · Visual review</title><style>'+css+
+  const html= '<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+
+    '"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViewportSift · Visual review</title><style>'+css+
     '</style><body><script id="data" type="application/json">'+data+'</script><script>'+script+'</script></body></html>';
   valid(Buffer.byteLength(html)<=65*MiB);
   const path=join(root,name);

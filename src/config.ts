@@ -9,6 +9,7 @@ export interface CaptureOptions {
   out: string;
   viewport?: ViewportSelection;
   timeoutMs?: number;
+  waitMs?: number;
 }
 export class InputError extends Error {}
 export function validateOptions(options: CaptureOptions) {
@@ -27,7 +28,9 @@ export function validateOptions(options: CaptureOptions) {
     throw new InputError('Timeout must be an integer from 1000 to 120000 milliseconds.');
   }
   const viewports: Viewport[] = viewport === 'both' ? ['desktop', 'mobile'] : [viewport];
-  return { url, out: options.out, viewports, timeoutMs };
+  const waitMs=options.waitMs??0;
+  if(!Number.isInteger(waitMs)||waitMs<0||waitMs>10000||waitMs>=timeoutMs)throw new InputError('Wait must be 0–10000 ms and shorter than the sample timeout.');
+  return { waitMs,url, out: options.out, viewports, timeoutMs };
 }
 export function redactedUrl(input: string | URL): string {
   const url = new URL(input);

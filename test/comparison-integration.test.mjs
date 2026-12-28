@@ -11,7 +11,7 @@ import { loadCapture } from '../dist/capture-input.js';
 import { comparisonFixture } from './fixtures/comparison-server.mjs';
 const exec=promisify(execFile),json=async p=>JSON.parse(await readFile(p,'utf8'));
 let fixture,root,evidence,bundle;
-before(async()=>{fixture=await comparisonFixture();root=await mkdtemp(join(tmpdir(),'diffscope-compare-'));await mkdir(resolve('artifacts'),{recursive:true});evidence=await mkdtemp(resolve('artifacts','comparison-'));});
+before(async()=>{fixture=await comparisonFixture();root=await mkdtemp(join(tmpdir(),'viewportsift-compare-'));await mkdir(resolve('artifacts'),{recursive:true});evidence=await mkdtemp(resolve('artifacts','comparison-'));});
 after(async()=>{try{await fixture?.close();}finally{if(root)await rm(root,{recursive:true,force:true});}});
 const cli=(args,env=process.env)=>exec(process.execPath,['dist/cli.js',...args],{env,timeout:90000});
 test('compiled compare CLI creates real portable evidence for both viewports', {timeout:120000},async()=>{

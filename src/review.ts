@@ -40,13 +40,14 @@ export function review(){
   }
   function reset(){selected=-1;mark=false;draft=undefined;editing=-1}
   function change(fn:()=>void){
+    canvas.scrollTo(0,0);
     if(draft?.text&& !confirm('Discard the unsaved draft?')){render();return}
     reset();fn();render();
   }
   function render(){
     const view=v(),state=s(),dim=view.dimensions;
     top.replaceChildren();tools.replaceChildren();labels.replaceChildren();foot.replaceChildren();
-    el(top,'strong','DiffScope','brand');
+    el(top,'strong','ViewportSift','brand');
     button(top,data.status+' · '+data.outcome.replaceAll('-',' '),details).className='status';
     el(top,'span','','spacer');
     select(top,'Viewport',data.views.map((x:any)=>x.profile+' · '+(x.dimensions?x.dimensions.width+' × '+x.dimensions.height:'Unavailable')),index,i=>change(()=>index=i));
@@ -151,9 +152,9 @@ export function review(){
       row('Thresholded',m.thresholdedChangedPixels);
       el(panel,'p',m.changedPercent.toFixed(4)+'% of '+num(m.totalPixels)+' pixels · Threshold '+data.threshold+' · AA '+(data.aa?'included':'filtered'));
       if(m.exactChangedPixels&&!m.thresholdedChangedPixels)el(panel,'p','Exact changes count toward the outcome even when none pass the threshold.','warn');
-      el(panel,'h3','Across samples');
+      el(panel,'h3','Across samples · pixels');
       const table=el(panel,'table');
-      for(const [label,metric] of Object.entries({Pair:null,First:p.first,Repeat:p.repeat,Baseline:p.baselineVariation,Candidate:p.candidateVariation}) as [string,any][]){
+      for(const [label,metric] of Object.entries({Pair:null,First:p.first,Repeat:p.repeat,'Within A':p.baselineVariation,'Within B':p.candidateVariation}) as [string,any][]){
         const r=el(table,'tr');for(const x of [label,metric?num(metric.exactChangedPixels):'Exact',metric?num(metric.thresholdedChangedPixels):'Thresholded'])el(r,metric?'td':'th',x);
       }
       el(panel,'h3','Stability · thresholded pixels');
@@ -236,7 +237,7 @@ export function review(){
     });
   }
   function feedback(){
-    el(panel,'h2','Review notes');
+    el(panel,'h2',dirty?'Review notes · unsaved':'Review notes');
     el(panel,'p','Stored in this tab only. Export JSON before closing. Notes and page evidence may be private.');
     if(draft){
       el(panel,'p',context(draft),'mono');
@@ -291,13 +292,18 @@ export function review(){
     const records=notes.map(n=>({...n,context:context(n),profile:data.views[n.view].profile,dimensions:data.views[n.view].dimensions,
       measured:match(n),stability:n.mode===5?data.views[n.view].stability:undefined,pixels:data.views[n.view].pixels[n.pair?'repeat':'first']}));
     const content=json?JSON.stringify({version:1,id:data.id,notes:records},null,2):
-      '# DiffScope review\n\nComparison '+data.id+'\n\n'+records.map((n,i)=>
+      '# ViewportSift review\n\nComparison '+data.id+'\n\n'+records.map((n,i)=>
         '## '+(i+1)+' · '+n.context+'\n\nMeasured evidence\n\n    '+JSON.stringify({pixels:n.pixels,layout:n.measured,stability:n.stability})+
         '\n\nReviewer request\n\n    '+n.text.replace(/\r\n?|\n/g,'\n    ')).join('\n\n');
     const a=el(document.body,'a');a.download='review.'+(json?'json':'md');
     a.href=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}));a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-    if(json)dirty=false;
+    if(json){
+      const notice=box(panel,'warn');
+      el(notice,'p','Download requested. Check your downloads before closing.');
+      button(notice,'I saved this JSON',()=>{dirty=false;inspect()});
+      panel.prepend(notice);panel.scrollTop=0;
+    }
   }
   window.onbeforeunload=e=>{if(dirty||draft?.text){e.preventDefault();e.returnValue=true}};
   render();

@@ -52,7 +52,7 @@ export interface CaptureManifest {
   nodeVersion: string;
   platform: NodeJS.Platform;
   arch: string;
-  settings: typeof settings & { screenshot: typeof screenshotSettings; timeoutMs: number; fontTimeoutMs: number; geometryLimits: typeof geometryLimits; ariaMaxBytes: number };
+  settings: typeof settings & { screenshot: typeof screenshotSettings; waitMs?:number; timeoutMs: number; fontTimeoutMs: number; geometryLimits: typeof geometryLimits; ariaMaxBytes: number };
   startedAt: string;
   durationMs: number;
   viewports: ViewportCapture[];
@@ -81,7 +81,7 @@ async function bounded<T>(operation: () => Promise<T>, ms: number, code: string,
   } finally { if (timer) clearTimeout(timer); }
 }
 
-export async function captureSample(browser: Browser, directory: ArtifactDirectory, profile: Viewport, url: URL, index: number, timeoutMs: number): Promise<{ sample: Sample; png?: Buffer }> {
+export async function captureSample(browser: Browser, directory: ArtifactDirectory, profile: Viewport, url: URL, index: number, timeoutMs: number, waitMs=0): Promise<{ sample: Sample; png?: Buffer }> {
   const started = performance.now();
   const remaining = () => Math.max(0, Math.ceil(timeoutMs - (performance.now() - started)));
   const sample: Sample = { index, status: 'failed', startedAt: new Date().toISOString(), durationMs: 0, warnings: [], errors: [] };
@@ -103,6 +103,7 @@ export async function captureSample(browser: Browser, directory: ArtifactDirecto
     sample.httpStatus = response.status();
     if (!response.ok()) throw new CaptureFailure('http-status', 'Main document returned HTTP ' + response.status() + '.');
     stage = 'readiness';
+    if(waitMs)await step(()=>page.waitForTimeout(waitMs),remaining());
     await step(() => page.evaluate(() => document.fonts.ready.then(() => undefined)), fontTimeoutMs);
     stage = 'screenshot';
     png = await step(() => page.screenshot({ ...screenshotSettings, timeout: Math.max(1, remaining()) }));
@@ -153,7 +154,7 @@ export async function capture(options: CaptureOptions): Promise<CaptureManifest>
     requestedUrl: redactedUrl(config.url), requestedViewports: config.viewports,
     browser: { name: 'chromium', version: null }, playwrightVersion,
     nodeVersion: process.version, platform: process.platform, arch: process.arch,
-    settings: { ...settings, screenshot: screenshotSettings, timeoutMs: config.timeoutMs, fontTimeoutMs, geometryLimits, ariaMaxBytes },
+    settings: { ...settings, screenshot: screenshotSettings, timeoutMs: config.timeoutMs, waitMs:config.waitMs, fontTimeoutMs, geometryLimits, ariaMaxBytes },
     startedAt: new Date().toISOString(), durationMs: 0, viewports: config.viewports.map(profile => ({
       profile, viewport: profiles[profile], status: 'failed', samples: [], stability: 'incomplete', errors: []
     })), warnings: [], errors: []
@@ -171,9 +172,9 @@ export async function capture(options: CaptureOptions): Promise<CaptureManifest>
     for (const view of manifest.viewports) {
       try {
         await directory.directory(view.profile);
-        const first = await captureSample(browser, directory, view.profile, config.url, 1, config.timeoutMs);
+        const first = await captureSample(browser, directory, view.profile, config.url, 1, config.timeoutMs,config.waitMs);
         view.samples.push(first.sample);
-        const second = await captureSample(browser, directory, view.profile, config.url, 2, config.timeoutMs);
+        const second = await captureSample(browser, directory, view.profile, config.url, 2, config.timeoutMs,config.waitMs);
         view.samples.push(second.sample);
         if (first.sample.status === 'complete' && second.sample.status === 'complete' && first.png && second.png) {
           view.status = 'complete';
