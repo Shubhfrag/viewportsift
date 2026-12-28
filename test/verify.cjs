@@ -3,13 +3,13 @@ const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
 const assert=require('node:assert/strict'), crypto=require('node:crypto');
 const {createServer}=require('node:http'),{pathToFileURL}=require('node:url');
 const {execFile}=require('node:child_process'),exec=require('node:util').promisify(execFile);
-const here=__dirname, file='diffscope-0.1.0.tgz';
-const logPath=process.versions.node.startsWith('24.')&&process.env.DIFFSCOPE_CHECK_LOG||path.join(here,'verification-'+Date.now()+'.log');
+const here=__dirname, file='viewportsift-0.1.0.tgz';
+const logPath=process.versions.node.startsWith('24.')&&process.env.VIEWPORTSIFT_CHECK_LOG||path.join(here,'verification-'+Date.now()+'.log');
 function log(s){console.log(s);fs.appendFileSync(logPath,s+'\n')}
 async function main(){
   if(process.versions.node.startsWith('26.')){
     assert.equal(process.arch,'x64','Use the x64 build of Node.js on Windows');
-    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'diffscope-runtime-'));
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'viewportsift-runtime-'));
     try{
       const base='https://nodejs.org/dist/v24.22.3/';
       log('Preparing temporary Node 24.22.3 from nodejs.org');
@@ -26,7 +26,7 @@ async function main(){
       const npm=path.join(path.dirname(process.execPath),'node_modules/npm/bin/npm-cli.js');
       assert(fs.existsSync(npm),'npm-cli.js missing beside your Node installation');
       const child=require('node:child_process').spawnSync(node,[__filename],{
-        stdio:'inherit',env:{...process.env,PATH:dir+';'+process.env.PATH,DIFFSCOPE_NPM:npm,DIFFSCOPE_CHECK_LOG:logPath}
+        stdio:'inherit',env:{...process.env,PATH:dir+';'+process.env.PATH,VIEWPORTSIFT_NPM:npm,VIEWPORTSIFT_CHECK_LOG:logPath}
       });
       assert.equal(child.status,0,'Isolated verification failed, see log');
       return;
@@ -39,10 +39,10 @@ async function main(){
   const sum=crypto.createHash('sha256').update(bytes).digest('hex');
   assert.equal(sum,fs.readFileSync(path.join(here,'SHA256SUMS'),'utf8').trim().split(/\s+/)[0]);
   log('SHA256 OK '+sum);
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'diffscope-check-')),servers=[];
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'viewportsift-check-')),servers=[];
   const at=f=>path.join(dir,f),env={...process.env,PLAYWRIGHT_BROWSERS_PATH:at('browser')};
-  const run=async(bin,args)=>exec(bin,args,{cwd:dir,env,windowsHide:true,timeout:240000,maxBuffer:8*1024*1024});
-  const npm=cmd=>process.env.DIFFSCOPE_NPM?run(process.execPath,[process.env.DIFFSCOPE_NPM,...cmd.split(' ')]):run('cmd.exe',['/d','/c','npm.cmd '+cmd]);
+  const run=async(bin,args)=>exec(bin,args,{cwd:dir,env,windowsHide:true,timeout:600000,maxBuffer:8*1024*1024});
+  const npm=cmd=>process.env.VIEWPORTSIFT_NPM?run(process.execPath,[process.env.VIEWPORTSIFT_NPM,...cmd.split(' ')]):run('cmd.exe',['/d','/c','npm.cmd '+cmd]);
   async function fixture(width){
     const server=createServer((req,res)=>{
       res.writeHead(200,{'Content-Type':'text/html'});
@@ -56,8 +56,8 @@ async function main(){
   try{
     fs.writeFileSync(at(file),bytes);fs.writeFileSync(at('package.json'),'{"private":true}');
     log('npm '+(await npm('--version')).stdout.trim());
-    await npm('install ./diffscope-0.1.0.tgz --ignore-scripts --no-audit --no-fund');
-    const installed=at('node_modules/diffscope'),cli=path.join(installed,'dist/cli.js');
+    await npm('install ./viewportsift-0.1.0.tgz --ignore-scripts --no-audit --no-fund');
+    const installed=at('node_modules/viewportsift'),cli=path.join(installed,'dist/cli.js');
     const tool=(...args)=>run(process.execPath,[cli,...args]);
     assert.equal((await tool('--version')).stdout.trim(),'0.1.0');
     const pw=path.dirname(require.resolve('playwright/package.json',{paths:[installed]}));

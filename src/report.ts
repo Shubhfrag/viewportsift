@@ -95,7 +95,7 @@ export async function report(input:string,name='report.html'){
   const hash=createHash('sha256').update(script).digest('base64');
   const policy="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-"+hash+"'";
   const html= '<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+
-    '"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DiffScope · Visual review</title><style>'+css+
+    '"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViewportSift · Visual review</title><style>'+css+
     '</style><body><script id="data" type="application/json">'+data+'</script><script>'+script+'</script></body></html>';
   valid(Buffer.byteLength(html)<=65*MiB);
   const path=join(root,name);

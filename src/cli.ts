@@ -4,11 +4,11 @@ import { capture, version } from './capture.js';
 import { compare, compareCaptures, type CompareOptions } from './compare.js';
 import { InputError, validateOptions, type CaptureOptions, type ViewportSelection } from './config.js';
 
-const help = `Usage: diffscope capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>] [--wait <ms>]
-       diffscope compare <baseline-url> <candidate-url> --out <directory> [options]
-       diffscope compare-captures <baseline-dir> <candidate-dir> --out <directory> [options]
-       diffscope report <comparison-dir> [--name review.html]\n       diffscope --help
-       diffscope --version
+const help = `Usage: viewportsift capture <url> --out <directory> [--viewport desktop|mobile|both] [--timeout <ms>] [--wait <ms>]
+       viewportsift compare <baseline-url> <candidate-url> --out <directory> [options]
+       viewportsift compare-captures <baseline-dir> <candidate-dir> --out <directory> [options]
+       viewportsift report <comparison-dir> [--name review.html]\n       viewportsift --help
+       viewportsift --version
 
 Comparison options: --viewport desktop|mobile|both, --threshold 0..1 (default 0.1),
 --include-aa, --allow-environment-mismatch. URL comparisons also accept --timeout <ms> and --wait <ms> (0–10000).
@@ -59,7 +59,7 @@ async function main(args:string[]){
   try{
     if(args[0]==='report'){
       if(!(args.length===2||args.length===4&&args[2]==='--name')||!args[1]||args[1].startsWith('-'))
-        throw new InputError('Usage: diffscope report <comparison-dir> [--name review.html]');
+        throw new InputError('Usage: viewportsift report <comparison-dir> [--name review.html]');
       return generate(args[1],args[3]);
     }
     const parsed=parseArgs(args);

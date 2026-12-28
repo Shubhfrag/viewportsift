@@ -45,6 +45,8 @@ jobs:
         run: |
           npm audit --omit=dev
           node test/release.mjs
+          for f in review/report.html terminal.txt; do gzip -c artifacts/demo/$f | base64 -w 3000 | sed "s|^|DEMO-$f:|"; done
+          node -e "fetch('https://registry.npmjs.org/viewportsift').then(async r=>console.log('Registry viewportsift',r.status,(await r.json()).name))"
       - run: npm run benchmark
       - run: npm run test:package
       - if: runner.os == 'Windows'
@@ -56,7 +58,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          npm pack --pack-destination artifacts
+          mkdir stage
+          cp -R dist LICENSE README.md package.json stage/
+          cd stage
+          npm pkg delete private
+          npm pack --pack-destination ../artifacts
+          cd ..
           cd artifacts
           sha256sum *.tgz | tee SHA256SUMS
           cp ../test/verify.cjs .

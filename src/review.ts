@@ -47,7 +47,7 @@ export function review(){
   function render(){
     const view=v(),state=s(),dim=view.dimensions;
     top.replaceChildren();tools.replaceChildren();labels.replaceChildren();foot.replaceChildren();
-    el(top,'strong','DiffScope','brand');
+    el(top,'strong','ViewportSift','brand');
     button(top,data.status+' · '+data.outcome.replaceAll('-',' '),details).className='status';
     el(top,'span','','spacer');
     select(top,'Viewport',data.views.map((x:any)=>x.profile+' · '+(x.dimensions?x.dimensions.width+' × '+x.dimensions.height:'Unavailable')),index,i=>change(()=>index=i));
@@ -292,7 +292,7 @@ export function review(){
     const records=notes.map(n=>({...n,context:context(n),profile:data.views[n.view].profile,dimensions:data.views[n.view].dimensions,
       measured:match(n),stability:n.mode===5?data.views[n.view].stability:undefined,pixels:data.views[n.view].pixels[n.pair?'repeat':'first']}));
     const content=json?JSON.stringify({version:1,id:data.id,notes:records},null,2):
-      '# DiffScope review\n\nComparison '+data.id+'\n\n'+records.map((n,i)=>
+      '# ViewportSift review\n\nComparison '+data.id+'\n\n'+records.map((n,i)=>
         '## '+(i+1)+' · '+n.context+'\n\nMeasured evidence\n\n    '+JSON.stringify({pixels:n.pixels,layout:n.measured,stability:n.stability})+
         '\n\nReviewer request\n\n    '+n.text.replace(/\r\n?|\n/g,'\n    ')).join('\n\n');
     const a=el(document.body,'a');a.download='review.'+(json?'json':'md');

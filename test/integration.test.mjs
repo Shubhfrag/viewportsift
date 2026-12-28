@@ -13,7 +13,7 @@ let fixture, root, evidence;
 const json = async path => JSON.parse(await readFile(path,'utf8'));
 before(async () => {
   fixture = await startFixture();
-  root = await mkdtemp(join(tmpdir(),'diffscope-test-'));
+  root = await mkdtemp(join(tmpdir(),'viewportsift-test-'));
   await mkdir(resolve('artifacts'),{recursive:true});
   evidence = await mkdtemp(resolve('artifacts','review space 日本語-'));
 });
@@ -44,7 +44,7 @@ async function verify(out, expected, stability) {
       assert.equal(button.rect.height,40); assert.equal(button.testId,'review'); assert(button.path.startsWith('html >'));
       assert(!geometry.elements.some(e=>e.tag==='div'&&e.rect.height===0));
       const aria=await readFile(join(out,s.aria),'utf8');
-      assert.match(aria,/heading "DiffScope fixture"/); assert.match(aria,stability==='different-encoded-png'&&s.index===2?/button "Review changes"/:/button "Review"/);
+      assert.match(aria,/heading "ViewportSift fixture"/); assert.match(aria,stability==='different-encoded-png'&&s.index===2?/button "Review changes"/:/button "Review"/);
       assert.match(aria,/fresh/); assert.doesNotMatch(aria,/reused/);
     }
     assert.equal(images[0].equals(images[1]),stability==='identical-encoded-png');

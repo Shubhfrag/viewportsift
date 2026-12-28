@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { startFixture } from './fixtures/server.mjs';
 const exec=promisify(execFile);
 test('pack allowlist, fresh consumer install and installed compiled CLI capture', {timeout:180000}, async()=>{
-  const temp=await mkdtemp(join(tmpdir(),'diffscope-pack-'));
+  const temp=await mkdtemp(join(tmpdir(),'viewportsift-pack-'));
   const fixture=await startFixture();
   try {
     const npm=process.env.npm_execpath;
@@ -19,12 +19,12 @@ test('pack allowlist, fresh consumer install and installed compiled CLI capture'
     for(const f of pack.files) assert(/^(dist\/[^/]+\.(js|d\.ts)|package\.json|README\.md|LICENSE)$/.test(f.path),f.path);
     const app=join(temp,'consumer'); await mkdir(app); await writeFile(join(app,'package.json'),'{"private":true}');
     await exec(process.execPath,[npm,'install','--prefer-offline','--fetch-retries=0','--fetch-timeout=20000','--ignore-scripts','--no-audit','--no-fund',join(temp,pack.filename)],{cwd:app,timeout:45000});
-    const installed=join(app,'node_modules','diffscope','dist','cli.js');
-    await access(join(app,'node_modules','.bin',process.platform==='win32'?'diffscope.cmd':'diffscope'));
-    const version=await exec(process.execPath,[npm,'exec','--offline','--','diffscope','--version'],{cwd:app,timeout:10000});
+    const installed=join(app,'node_modules','viewportsift','dist','cli.js');
+    await access(join(app,'node_modules','.bin',process.platform==='win32'?'viewportsift.cmd':'viewportsift'));
+    const version=await exec(process.execPath,[npm,'exec','--offline','--','viewportsift','--version'],{cwd:app,timeout:10000});
     assert.equal(version.stdout.trim(),'0.1.0');
     const help=await exec(process.execPath,[installed,'--help'],{cwd:app});
-    assert.match(help.stdout,/diffscope report/);
+    assert.match(help.stdout,/viewportsift report/);
     const demo=join(temp,'url-comparison');
     await exec(process.execPath,[installed,'compare',fixture.origin,fixture.origin,'--out',demo,'--viewport','desktop'],{cwd:app,timeout:60000});
     const {chromium}=await import('playwright');

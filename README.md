@@ -1,20 +1,20 @@
-# DiffScope
+# ViewportSift
 
 Compare two website versions and review the evidence in one portable HTML file.
 
-![DiffScope reviewing a project workspace with a draggable split and observed variation counts](docs/review.png)
+![ViewportSift reviewing a project workspace with a draggable split and observed variation counts](https://raw.githubusercontent.com/Shubhfrag/viewportsift/main/docs/review.png)
 
-A timestamp, rotating banner or live counter can dominate a screenshot diff. DiffScope captures each version twice so you can see where cross-version differences overlap movement observed within either version. Inspect the original pixels alongside layout measurements and accessibility snapshot changes, then export a review note.
+A timestamp, rotating banner or live counter can dominate a screenshot diff. ViewportSift captures each version twice so you can see where cross-version differences overlap movement observed within either version. Inspect the original pixels alongside layout measurements and accessibility snapshot changes, then export a review note.
 
-## Try the release candidate
+## Installation
 
-This package is unpublished. Download the candidate tarball and verify its SHA-256 against the supplied checksum. In an empty directory with Node.js 22.23.5 or Node.js 24.22.3, run:
+Use Node.js 22.23.5 or 24.22.3. For a downloaded release, verify its SHA-256 and run these commands in an empty directory. Once published, you can replace the tarball path with `viewportsift@0.1.0`.
 
 ```sh
 npm init -y
-npm install ./diffscope-0.1.0.tgz
+npm install ./viewportsift-0.1.0.tgz
 npx playwright install chromium
-npx diffscope compare http://localhost:3000 http://localhost:3001 --out review
+npx viewportsift compare http://localhost:3000 http://localhost:3001 --out review
 ```
 
 Start both development servers first. Use the supported Node 22 or 24 runtime for browser installation. On Windows, the pinned Playwright installer stalled under Node 26.15.1. Linux hosts may need `npx playwright install --with-deps chromium`. Open **review/report.html** directly in your browser. Copy that file alone to review offline. No account, server or AI service is needed for viewing.
@@ -30,15 +30,15 @@ Start both development servers first. Use the supported Node 22 or 24 runtime fo
 ## Reuse evidence
 
 ```sh
-npx diffscope capture http://localhost:3000 --wait 500 --out before
-npx diffscope capture http://localhost:3001 --wait 500 --out after
-npx diffscope compare-captures before after --out saved
-npx diffscope report saved --name another.html
+npx viewportsift capture http://localhost:3000 --wait 500 --out before
+npx viewportsift capture http://localhost:3001 --wait 500 --out after
+npx viewportsift compare-captures before after --out saved
+npx viewportsift report saved --name another.html
 ```
 
 Capture waits for DOMContentLoaded and bounded font readiness. For asynchronous pages add `--wait` to capture or compare (0–10000 ms within the sample timeout). Use new output folders. Saved comparison and report regeneration require no browser. Report generation rechecks the bundle against the current engine. If old results disagree, compare the original captures again into a fresh folder.
 
-Exit 0 means analysis completed, including when differences were observed. Exit 1 indicates failure or incomplete evidence and 2 indicates invalid arguments. See `npx diffscope --help`.
+Exit 0 means analysis completed, including when differences were observed. Exit 1 indicates failure or incomplete evidence and 2 indicates invalid arguments. See `npx viewportsift --help`.
 
 ## Limits and privacy
 
