@@ -26,7 +26,7 @@ jobs:
         run: |
           node --version
           npm --version
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm ls --depth=0
       - run: npm run typecheck
       - run: npm run build

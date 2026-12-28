@@ -47,7 +47,9 @@ export function decodePng(bytes: Buffer): PixelImage {
 }
 
 export function encodePng(image: PixelImage): Buffer {
-  return PNG.sync.write(image, { colorType: 6, inputColorType: 6, bitDepth: 8 });
+  const png = new PNG({width:image.width,height:image.height});
+  png.data=image.data;
+  return PNG.sync.write(png, { colorType: 6, inputColorType: 6, bitDepth: 8 });
 }
 function equalDimensions(a: PixelImage, b: PixelImage) {
   validateDimensions(a.width, a.height);
