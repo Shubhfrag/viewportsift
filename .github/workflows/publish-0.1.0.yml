@@ -1,0 +1,39 @@
+name: Publish ViewportSift 0.1.0
+on:
+  push:
+    branches: [release/publish-0.1.0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Shubhfrag/viewportsift
+    steps:
+      - name: Verify candidate and attach synthetic example
+        run: |
+          gh run download 52394216034 -n comparison-windows-2022 -D win
+          gh run download 52394216034 -n comparison-ubuntu-24.04 -D linux
+          cp win/artifacts/viewportsift-0.1.0.tgz .
+          cp linux/artifacts/demo/review/report.html .
+          echo '69ebb935599d563aba915f3eed8dde7bcbc7ab3c236da8e1322099355e07ed61  viewportsift-0.1.0.tgz' > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<'NOTES'
+          Compare two URLs or saved captures across desktop and mobile. Open report.html directly to try the offline viewer with synthetic data. Inspect repeat variation, geometry and accessibility snapshots, then export review notes as Markdown or JSON.
+
+          Use Node 22.23.5 or 24.22.3. Download and verify the attached tarball, then run in an empty project:
+
+          ```sh
+          npm init -y
+          npm install ./viewportsift-0.1.0.tgz
+          npx playwright install chromium
+          npx viewportsift compare http://localhost:3000 http://localhost:3001 --out review
+          ```
+
+          Open review/report.html. Two samples describe observed variation. Review captures for sensitive information before sharing.
+          NOTES
+          gh release create v0.1.0 --target cc6b8bd53336eb06d8888a0f55c538a1ede8114d --title 'ViewportSift 0.1.0' --notes-file notes.md viewportsift-0.1.0.tgz SHA256SUMS report.html
+          gh release view v0.1.0 --json tagName,url,isDraft,assets --jq '[.tagName,.url,.isDraft,.assets[].name]'
