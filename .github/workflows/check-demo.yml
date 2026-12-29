@@ -1,0 +1,14 @@
+name: Check sample report
+on:
+  push:
+    branches: [docs/check-demo]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          curl -sSL -o demo.html -w 'Pages %{http_code}\n' https://shubhfrag.github.io/viewportsift/
+          sha256sum demo.html
+          grep -o '<title>[^<]*' demo.html || true
