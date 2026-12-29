@@ -1,0 +1,22 @@
+name: Check public installation and example
+on:
+  push:
+    branches: [docs/verify-public-links]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: |
+          curl -fsSL https://github.com/Shubhfrag/viewportsift/releases/download/v0.1.0/report.html -o report.html
+          sha256sum report.html
+          npm view viewportsift version dist.shasum
+          npm install --ignore-scripts --no-audit viewportsift@0.1.0
+          npx --no-install viewportsift --version
+          curl -sL -o /dev/null -w 'Pages %{http_code}' https://shubhfrag.github.io/viewportsift/
