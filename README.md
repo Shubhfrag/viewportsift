@@ -1,31 +1,65 @@
+<div align="center">
+
 # ViewportSift
 
-Compare two website versions and review the evidence in one portable HTML file.
+**Compare two versions of a website. See what changed between versions and what varied on its own.**
 
-![ViewportSift reviewing a project workspace with a draggable split and observed variation counts](https://raw.githubusercontent.com/Shubhfrag/viewportsift/main/docs/review.png)
+[![npm](https://img.shields.io/npm/v/viewportsift?color=2563eb&label=npm)](https://www.npmjs.com/package/viewportsift)
+[![License: MIT](https://img.shields.io/badge/license-MIT-087f68)](LICENSE)
 
-A timestamp, rotating banner or live counter can dominate a screenshot diff. ViewportSift captures each version twice so you can see where cross-version differences overlap movement observed within either version. Inspect the original pixels alongside layout measurements and accessibility snapshot changes, then export a review note.
+[**Try the interactive demo**](https://shubhfrag.github.io/viewportsift/)　·　[Quick start](#quick-start)　·　[Watch the walkthrough](https://raw.githubusercontent.com/Shubhfrag/viewportsift/main/docs/ViewportSift-wide.mp4)　·　[Download sample report](https://github.com/Shubhfrag/viewportsift/releases/download/v0.1.0/report.html)
 
-## Installation
+</div>
 
-Use Node.js 22.23.5 or 24.22.3. For a downloaded release, verify its SHA-256 and run these commands in an empty directory. Once published, you can replace the tarball path with `viewportsift@0.1.0`.
+[![Swipe across a project dashboard to see the Create project button grow by 50 CSS pixels](https://raw.githubusercontent.com/Shubhfrag/viewportsift/main/docs/review.gif)](https://shubhfrag.github.io/viewportsift/)
+
+The button got wider. The online count changed too. Which changes would you flag in a code review?
+
+ViewportSift captures each URL twice in Chromium. You can inspect all the differences, see which ones overlap variation within either version, and leave a note on the part you want changed. The **entire review fits in one offline HTML file**.
+
+## Quick start
+
+Start both development servers. In an empty directory, use Node.js 22.23.5 or 24.22.3 and run the following commands.
 
 ```sh
 npm init -y
-npm install ./viewportsift-0.1.0.tgz
+npm install viewportsift
 npx playwright install chromium
 npx viewportsift compare http://localhost:3000 http://localhost:3001 --out review
 ```
 
-Start both development servers first. Use the supported Node 22 or 24 runtime for browser installation. On Windows, the pinned Playwright installer stalled under Node 26.15.1. Linux hosts may need `npx playwright install --with-deps chromium`. Open **review/report.html** directly in your browser. Copy that file alone to review offline. No account, server or AI service is needed for viewing.
+Open **`review/report.html`** in a browser. Send that file alone to a teammate. They can review it without installing anything.
 
-## Review a change
+> On Linux you may need `npx playwright install --with-deps chromium`. Use the supported Node versions above. The pinned browser installer stalled on Windows under Node 26.15.1.
 
-- Switch between desktop (1280 × 720) and mobile (390 × 844). Use Swipe with a pointer or arrow keys, inspect each version alone or place them side by side.
-- **Pixel diff** shows perceptual changes in the selected pair. Exact RGBA differences still count toward the outcome even if none pass the threshold.
-- **Stability** combines both pairs. Blue marks variation only, amber marks overlap, red marks differences in both pairs outside observed variation and purple marks differences in one pair outside variation. Two samples cannot establish permanent stability.
-- **Layout** highlights measured rectangles. Structural paths have low confidence. Unmatched entries cannot establish additions or removals. **ARIA** shows ordered text edits.
-- Drag a region or select a layout match and add a note. Export Markdown for discussion and JSON for reimport into the same comparison. Notes live in the tab. Check that your download completed before closing.
+## Read the evidence
+
+![ViewportSift workspace with a draggable split, desktop and mobile profiles, and pixel counts](https://raw.githubusercontent.com/Shubhfrag/viewportsift/main/docs/review.png)
+
+| Question | Where to look |
+| --- | --- |
+| What changed visually? | Drag **Swipe** or use the arrow keys. Switch to **Side by side**, **Baseline** or **Candidate** for an unobstructed view. |
+| How many pixels changed? | **Pixel diff** shows perceptual differences for the selected pair. The exact RGBA count includes changes below the threshold. |
+| Did it change both times? | **Stability** compares both pairs with the variation observed inside each version. |
+| Which element moved? | **Layout** shows before and after rectangles, displacement and size changes. Structural matches have low confidence. |
+| Did the accessible name change? | **ARIA** shows ordered snapshot edits and the source text. Read the surrounding lines before inferring a rename. |
+
+### Try it on the sample
+
+In the [sample report](https://shubhfrag.github.io/viewportsift/), open **Layout** and select `button #create`. The button grew from **124 to 174 CSS pixels** and shifted 50 pixels left. Its right edge stayed in place.
+
+In **Stability**, 44 of the 6,930 thresholded desktop pixels overlapped observed variation. The other 6,886 differed in both pairs outside that variation.
+
+- **Red** · Both pairs differed outside observed variation.
+- **Purple** · Only one pair differed outside observed variation.
+- **Amber** · A cross-version difference overlapped variation.
+- **Blue** · Only within-version variation appeared.
+
+Two samples can miss intermittent changes. Use the counts to guide inspection.
+
+### Share feedback
+
+Select a layout match or drag a **Region**. Add a note, then export **Markdown** for a pull request or **JSON** to reopen the notes with the same report. Notes live in the browser tab. Check that your download finished before closing it.
 
 ## Reuse evidence
 
@@ -49,7 +83,6 @@ Viewport captures use Chromium at scale 1. Mobile is a viewport profile. Geometr
 Serialized review data is limited to 64 MiB and HTML to 65 MiB. Decoding and replay require additional memory. Keep inputs unchanged during analysis.
 
 ## Development
-
 
 Run `npm ci`, install Chromium as above, then `npm run typecheck`, `npm run build`, `npm test` and `npm run test:package`. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 
